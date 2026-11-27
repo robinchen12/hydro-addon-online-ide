@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="cache-control" content="no-cache">
+<meta charset="utf-8">
+
+<head>
+<title>Junior Player</title>
+<style>
+  /* 同 editor.html：ScratchJr 的加载遮罩收起后仍是 display:block + opacity:0，
+     会静默吞掉指针事件，导致播放按钮点不动。让遮罩本身不参与命中测试。 */
+  #backdrop.modal-backdrop { pointer-events: none !important; }
+  #backdrop.modal-backdrop > #photocontrols { pointer-events: auto !important; }
+</style>
+<script src="./js/jquery.min.js"></script>
+<script src="./js/common.js"></script>
+<script>
+    var uploadParam = {}
+    var workId = urlParams('workId')
+    var unitId = urlParams('unitId')
+
+    window.scratchJrPage = 'player';
+    // app.bundle.js 的 Database.init() 会执行 `fcn && fcn()`，
+    // 该全局回调原本由 ScratchJr 原生宿主注入，Web 端需自行兜底，否则抛 ReferenceError。
+    window.fcn = window.fcn || function () {};
+    window.JrConfig = {
+        onInit(){
+          console.log("onInit")
+          // window.ScratchJr.loadProjectSjr(url);
+        },
+        onLoaded(){
+          console.log("onLoaded");
+          var scale = window.innerWidth / 480
+          document.getElementById('stageframe').style.transform = "scale(" + scale + ")"
+          
+        }
+    }
+
+    
+
+</script>
+<script type="text/javascript" src="app.bundle.js?v=online-ide-2.4.10"></script>
+<script>
+  // 兜底自愈：移除重复 id 的浮层，并收起「已显示但完全透明」的残留遮罩（详见 editor.html 注释）
+  (function () {
+    function opacityOf(el) {
+      var n = parseFloat(window.getComputedStyle(el).opacity);
+      return isNaN(n) ? 0 : n;
+    }
+    function tidy() {
+      ['backdrop', 'modaldialog', 'infobox'].forEach(function (id) {
+        var list = document.querySelectorAll('#' + id);
+        for (var i = 1; i < list.length; i++) {
+          if (list[i].parentNode) list[i].parentNode.removeChild(list[i]);
+        }
+      });
+      var b = document.getElementById('backdrop');
+      if (b && !document.getElementById('photocontrols')) {
+        var cs = window.getComputedStyle(b);
+        if (cs.display !== 'none' && opacityOf(b) === 0) {
+          b.style.display = 'none';
+          var m = document.getElementById('modaldialog');
+          if (m && !/\bin\b/.test(m.className)) m.style.display = 'none';
+        }
+      }
+    }
+    if (window.addEventListener) window.addEventListener('load', function () { setTimeout(tidy, 300); });
+    setTimeout(tidy, 800);
+    setTimeout(tidy, 2000);
+    setInterval(tidy, 1500);
+  })();
+</script>
+</head>
+<body style="background: white;">
+<div class="frame" id="frame"></div>
+<div class="libframe" id="libframe"></div>
+<div class="paintframe" id="paintframe"></div>
+
+</body>
+</html>

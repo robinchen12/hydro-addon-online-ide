@@ -1,0 +1,157 @@
+{% extends "layout/basic.html" %}
+
+{% block content %}
+<div class="row">
+  <div class="medium-12 columns">
+    <div class="section">
+      <div class="section__header">
+        <h1 class="section__title">{{ _('示例作品') }}</h1>
+        <div class="section__tools">
+          <a href="{{ url('ide') }}" class="ex-back">← {{ _('返回在线编程') }}</a>
+        </div>
+      </div>
+
+      <div class="section__body">
+        <div class="ex-tabs">
+          {% for group in groups %}
+          <button class="rounded button ex-tab" type="button" data-lang="{{ group.language }}">{{ group.label }}</button>
+          {% endfor %}
+        </div>
+
+        {% for group in groups %}
+        <div class="ex-pane" id="ex-{{ group.language }}" style="display:none;">
+          {% if group.items and group.items.length %}
+          <div class="ex-grid">
+            {% for item in group.items %}
+            <article class="ex-card">
+              <header class="ex-card__head">
+                <h3 class="ex-card__title">{{ item.title }}</h3>
+                <p class="ex-card__desc">{{ item.description }}</p>
+              </header>
+              <pre class="ex-card__code"><code>{{ item.code }}</code></pre>
+              <footer class="ex-card__foot">
+                <button class="rounded primary button small" type="button"
+                        data-lang="{{ group.language }}"
+                        data-title="{{ item.title }}"
+                        data-code="{{ item.code }}"
+                        onclick="useExample(this)">{{ _('在在线编程中打开') }}</button>
+              </footer>
+            </article>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="ex-empty">{{ _('这门语言暂时还没有示例，直接进编辑器试试吧') }}</div>
+          {% endif %}
+
+          {% if group.tips and group.tips.length %}
+          <div class="ex-tips">
+            <strong>{{ _('使用提示') }}</strong>
+            <ul>
+              {% for tip in group.tips %}
+              <li>{{ tip }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+
+          {% if group.language == 'scratch' or group.language == 'scratchjr' %}
+          <div class="ex-foot">
+            <button class="rounded primary button" type="button" onclick="openEditor('{{ group.language }}')">
+              {{ _('直接打开编辑器') }}
+            </button>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* 返回按钮：和各编辑器页面保持一致，粗描边 + 主色 */
+  .ex-back { display: inline-flex; align-items: center; height: 32px; padding: 0 14px;
+    border: 1.5px solid #00bfa5; border-radius: 6px; background: #fff; color: #00bfa5;
+    font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .ex-back:hover { background: #00bfa5; color: #fff; }
+
+  /* 语言标签：跟卡片同一套圆角（8px），选中态用品牌蓝 */
+  .ex-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .ex-tabs .button { margin: 0; }
+
+  .ex-grid { display: grid; gap: 16px; align-items: stretch;
+             grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+
+  .ex-card { display: flex; flex-direction: column; height: 100%;
+             border: 1px solid #eceef2; border-radius: 12px; overflow: hidden; background: #fff;
+             transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease; }
+  .ex-card:hover { box-shadow: 0 8px 22px rgba(31, 45, 92, .12); transform: translateY(-2px);
+                   border-color: #d7dcf5; }
+
+  .ex-card__head { padding: 12px 14px; background: #f8f9fb; border-bottom: 1px solid #eceef2; }
+  .ex-card__title { margin: 0; font-size: 15px; font-weight: 700; color: #1f2d3d; line-height: 1.4; }
+  /* 描述比标题小两档、颜色退一档，层级一眼分开（原来两者都是 600 / 12px，糊在一起） */
+  .ex-card__desc { margin: 4px 0 0; font-size: 12.5px; font-weight: 400; color: #7b8794; line-height: 1.55; }
+
+  /* 代码：底色压深、文字提亮（原来是 #1e1e1e + #d4d4d4，对比不足） */
+  .ex-card__code { margin: 0; padding: 12px 14px; flex: 1 1 auto;
+                   background: #0f172a; color: #e2e8f0; font-size: 12.5px; line-height: 1.6;
+                   overflow: auto; max-height: 230px; }
+  .ex-card__code code { background: none; color: inherit; font-family: inherit; }
+
+  .ex-card__foot { padding: 10px 12px; border-top: 1px solid #eceef2; background: #fff; }
+  .ex-card__foot .button { margin: 0; }
+
+  .ex-empty { padding: 34px 12px; text-align: center; color: #98a2b3; font-size: 13.5px; }
+
+  .ex-tips { margin-top: 18px; background: #f7f9fc; border: 1px solid #e3e9f2; border-radius: 12px;
+             padding: 14px 18px; font-size: 13px; color: #475467; line-height: 1.7; }
+  .ex-tips ul { margin: 8px 0 0; padding-left: 20px; }
+
+  .ex-foot { margin-top: 18px; }
+</style>
+
+<script>
+(function () {
+  var groups = {{ groups | dump | safe }};
+
+  function show(lang) {
+    var panes = document.querySelectorAll('.ex-pane');
+    for (var i = 0; i < panes.length; i++) {
+      panes[i].style.display = (panes[i].id === 'ex-' + lang) ? '' : 'none';
+    }
+    var tabs = document.querySelectorAll('.ex-tab');
+    for (var j = 0; j < tabs.length; j++) {
+      tabs[j].className = 'rounded button ex-tab' + (tabs[j].getAttribute('data-lang') === lang ? ' primary' : '');
+    }
+    try { window.location.hash = lang; } catch (e) { /* ignore */ }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var tabs = document.querySelectorAll('.ex-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].addEventListener('click', function () { show(this.getAttribute('data-lang')); });
+    }
+    var hash = (window.location.hash || '').replace('#', '');
+    var known = groups.map(function (g) { return g.language; });
+    show(known.indexOf(hash) >= 0 ? hash : 'python');
+  });
+
+  window.useExample = function (btn) {
+    var payload = {
+      language: btn.getAttribute('data-lang'),
+      title: btn.getAttribute('data-title'),
+      code: btn.getAttribute('data-code')
+    };
+    try {
+      localStorage.setItem('ide.pendingWork', JSON.stringify(payload));
+    } catch (e) { /* ignore */ }
+    window.location.href = '{{ url("ide_language", language="python") }}'.replace(/python$/, payload.language);
+  };
+
+  window.openEditor = function (lang) {
+    window.location.href = '{{ url("ide_language", language="python") }}'.replace(/python$/, lang);
+  };
+})();
+</script>
+{% endblock %}

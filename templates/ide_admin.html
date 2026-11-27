@@ -1,0 +1,550 @@
+{% extends "layout/basic.html" %}
+
+{% block content %}
+<div class="row">
+  <div class="medium-12 columns">
+    <div class="section">
+      <div class="section__header">
+        <h1 class="section__title">{{ _('在线编程 · 管理') }}</h1>
+        <div class="section__tools">
+          <a href="{{ url('ide') }}" class="rounded button">{{ _('返回在线编程') }}</a>
+        </div>
+      </div>
+
+      <div class="ide-adm-tabs">
+        <button type="button" class="ide-adm-tab is-on" data-tab="projects">{{ _('作品管理') }}</button>
+        <button type="button" class="ide-adm-tab" data-tab="assets">{{ _('素材库') }}</button>
+        <button type="button" class="ide-adm-tab" data-tab="guilib">{{ _('GUI 素材库') }}</button>
+      </div>
+
+      <div class="section__body" style="padding:16px;">
+
+        <!-- ===================== 作品管理 ===================== -->
+        <div class="ide-adm-pane" id="adm-tab-projects">
+          <div class="ide-adm-bar">
+            <select id="p-lang" class="select">
+              <option value="">{{ _('全部语言') }}</option>
+              {% for lang in languages %}
+              <option value="{{ lang.language }}">{{ lang.label }}</option>
+              {% endfor %}
+            </select>
+            <select id="p-shared" class="select">
+              <option value="-1">{{ _('公开状态不限') }}</option>
+              <option value="0">{{ _('未公开') }}</option>
+              <option value="1">{{ _('已公开') }}</option>
+            </select>
+            <input id="p-q" class="textbox" type="text" placeholder="{{ _('按作品名称搜索') }}">
+            <button id="p-search" class="rounded primary button" type="button">{{ _('查询') }}</button>
+            <span class="ide-adm-right">
+              <span id="p-count" class="ide-adm-muted"></span>
+              <button id="p-delete" class="rounded button" type="button" disabled>{{ _('删除选中') }}</button>
+            </span>
+          </div>
+
+          <table class="ide-adm-table">
+            <thead>
+              <tr>
+                <th style="width:34px;"><input type="checkbox" id="p-all"></th>
+                <th style="width:70px;">PID</th>
+                <th>{{ _('作品名称') }}</th>
+                <th style="width:90px;">{{ _('语言') }}</th>
+                <th style="width:140px;">{{ _('作者') }}</th>
+                <th style="width:90px;">{{ _('公开') }}</th>
+                <th style="width:70px;">{{ _('浏览') }}</th>
+                <th style="width:160px;">{{ _('更新时间') }}</th>
+                <th style="width:190px;">{{ _('操作') }}</th>
+              </tr>
+            </thead>
+            <tbody id="p-body"></tbody>
+          </table>
+          <div class="ide-adm-pager">
+            <button id="p-prev" class="rounded button small" type="button">{{ _('上一页') }}</button>
+            <span id="p-page" class="ide-adm-muted"></span>
+            <button id="p-next" class="rounded button small" type="button">{{ _('下一页') }}</button>
+          </div>
+        </div>
+
+        <!-- ===================== 素材库 ===================== -->
+        <div class="ide-adm-pane" id="adm-tab-assets" style="display:none;">
+          <div class="ide-adm-bar">
+            <select id="a-kind" class="select">
+              {% for k in kinds %}
+              <option value="{{ k.kind }}">{{ k.label }}</option>
+              {% endfor %}
+            </select>
+            <input id="a-name" class="textbox" type="text" placeholder="{{ _('素材名称（显示在 Scratch 素材库里）') }}">
+            <input id="a-tags" class="textbox" type="text" placeholder="{{ _('标签，逗号分隔，可留空') }}" style="max-width:190px;">
+            <input id="a-file" type="file">
+            <button id="a-upload" class="rounded primary button" type="button">{{ _('上传到素材库') }}</button>
+            <span class="ide-adm-right">
+              <select id="a-filter" class="select">
+                <option value="">{{ _('全部类型') }}</option>
+                {% for k in kinds %}
+                <option value="{{ k.kind }}">{{ k.label }}</option>
+                {% endfor %}
+              </select>
+            </span>
+          </div>
+          <p class="ide-adm-muted ide-adm-note">
+            {{ _('造型 / 背景支持 png、jpg、svg；声音支持 wav、mp3。上传成功后立即出现在 Scratch 编辑器左侧的素材库里（排在最前面）。') }}
+          </p>
+
+          <table class="ide-adm-table">
+            <thead>
+              <tr>
+                <th style="width:70px;">{{ _('类型') }}</th>
+                <th>{{ _('名称') }}</th>
+                <th style="width:170px;">{{ _('标签') }}</th>
+                <th style="width:210px;">{{ _('文件') }}</th>
+                <th style="width:90px;">{{ _('大小') }}</th>
+                <th style="width:160px;">{{ _('上传时间') }}</th>
+                <th style="width:90px;">{{ _('操作') }}</th>
+              </tr>
+            </thead>
+            <tbody id="a-body"></tbody>
+          </table>
+          <p class="ide-adm-muted ide-adm-note">
+            {{ _('「移除」只是把素材从素材库里摘掉，文件本身会保留 —— 已经用过它的作品仍然可以正常打开。') }}
+          </p>
+        </div>
+
+        <!-- ===================== GUI 素材库 ===================== -->
+        <div class="ide-adm-pane" id="adm-tab-guilib" style="display:none;">
+          <div class="ide-adm-bar">
+            <input id="g-name" class="textbox" type="text" placeholder="{{ _('素材名称（留空则用文件名）') }}">
+            <input id="g-file" type="file"
+                   accept=".png,.jpg,.jpeg,.gif,.bmp,.webp,.svg,.wav,.mp3,.ogg,.flac,.ttf,.otf,.txt,.csv,.json,.dat">
+            <button id="g-upload" class="rounded primary button" type="button">{{ _('上传到 GUI 素材库') }}</button>
+            <span class="ide-adm-right"><span id="g-count" class="ide-adm-muted"></span></span>
+          </div>
+          <p class="ide-adm-muted ide-adm-note">
+            {{ _('图片、声音、字体、文本文件都可以，按扩展名自动分类。上传后，用户在「Python」编辑器的「素材库」页签里可以直接添加到自己项目。') }}
+          </p>
+          <table class="ide-adm-table">
+            <thead>
+              <tr>
+                <th style="width:90px;">{{ _('类型') }}</th>
+                <th>{{ _('名称') }}</th>
+                <th style="width:100px;">{{ _('大小') }}</th>
+                <th style="width:170px;">{{ _('上传时间') }}</th>
+                <th style="width:90px;">{{ _('操作') }}</th>
+              </tr>
+            </thead>
+            <tbody id="g-body"></tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.__IDE_ADMIN__ = {
+    url: {
+      projects: '{{ url("ide_admin_projects") }}',
+      projectDelete: '{{ url("ide_admin_project_delete") }}',
+      projectShare: '{{ url("ide_admin_project_share") }}',
+      assets: '{{ url("ide_admin_assets") }}',
+      assetUpload: '{{ url("ide_admin_asset_upload") }}',
+      assetDelete: '{{ url("ide_admin_asset_delete") }}',
+      guiAssets: '{{ url("ide_admin_gui_assets") }}',
+      guiAssetUpload: '{{ url("ide_admin_gui_asset_upload") }}',
+      guiAssetDelete: '{{ url("ide_admin_gui_asset_delete") }}',
+      langBase: '{{ url("ide_language", language="__LANG__") }}'
+    }
+  };
+</script>
+
+<style>
+  .ide-adm-tabs { display: flex; gap: 6px; padding: 10px 18px 0; border-bottom: 1px solid #eceef2; }
+  .ide-adm-tab { padding: 7px 16px; border: 1px solid #e4e7ee; border-bottom: 0; border-radius: 8px 8px 0 0;
+                 background: #f7f8fa; color: #667085; font-size: 13.5px; cursor: pointer; font-family: inherit; }
+  .ide-adm-tab:hover { color: #4D6BFE; }
+  .ide-adm-tab.is-on { background: #fff; color: #3d5afe; font-weight: 600; position: relative; top: 1px; }
+
+  .ide-adm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .ide-adm-bar .textbox, .ide-adm-bar .select { max-width: 210px; }
+  .ide-adm-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .ide-adm-muted { color: #98a2b3; font-size: 12.5px; }
+  .ide-adm-note { margin: 0 0 10px; line-height: 1.6; }
+
+  .ide-adm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ide-adm-table th { text-align: left; padding: 9px 10px; background: #f7f8fa; color: #667085;
+                      font-weight: 600; border-bottom: 1px solid #e8eaef; white-space: nowrap; }
+  .ide-adm-table td { padding: 9px 10px; border-bottom: 1px solid #f0f1f5; color: #344054; vertical-align: middle; }
+  .ide-adm-table tr:hover td { background: #fafbff; }
+  .ide-adm-table .ide-adm-title { font-weight: 600; color: #1f2d3d; word-break: break-all; }
+  .ide-adm-table .ide-adm-sub { margin-top: 3px; font-size: 12px; color: #98a2b3; }
+  .ide-adm-table .ide-adm-tag { display: inline-block; margin: 0 4px 4px 0; padding: 0 7px; border-radius: 10px;
+                                background: #eef1ff; color: #3d5afe; font-size: 11.5px; line-height: 19px; }
+  .ide-adm-pill { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 12px; }
+  .ide-adm-pill--on { background: #e7f6ed; color: #178a4c; }
+  .ide-adm-pill--off { background: #f2f3f7; color: #98a2b3; }
+  .ide-adm-pager { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .ide-adm-empty { padding: 34px 0; text-align: center; color: #98a2b3; font-size: 13.5px; }
+  .ide-adm-ops { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ide-adm-ops .button { margin: 0; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  var U = window.__IDE_ADMIN__.url;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var pState = { page: 1, limit: 20, total: 0 };
+
+  function toast(msg) {
+    var box = $('ide-adm-toast');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ide-adm-toast';
+      box.style.cssText = 'position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:10000;'
+        + 'background:rgba(0,0,0,.82);color:#fff;padding:10px 18px;border-radius:6px;font-size:14px;'
+        + 'max-width:70vw;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .25s;';
+      document.body.appendChild(box);
+    }
+    box.textContent = msg;
+    box.style.opacity = '1';
+    if (box.__t) clearTimeout(box.__t);
+    box.__t = setTimeout(function () { box.style.opacity = '0'; }, 3000);
+  }
+
+  /** 统一处理「接口返回的可能不是 JSON」的情况（没权限时框架会跳登录页） */
+  function bodyOf(res) {
+    var ct = res.headers.get('content-type') || '';
+    if (!res.ok || ct.indexOf('application/json') < 0) {
+      throw new Error('请求被拒绝：只有系统管理员能使用这个页面（如果登录已过期请重新登录）');
+    }
+    return res.json();
+  }
+
+  function req(url, options) {
+    options = options || {};
+    var init = { method: options.method || 'GET', credentials: 'same-origin', headers: {} };
+    if (options.raw) {
+      init.body = options.raw;
+    } else if (options.body) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(options.body);
+    }
+    return fetch(url, init).then(bodyOf);
+  }
+
+  function fmtTime(v) {
+    if (!v) return '—';
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return '—';
+    var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function fmtSize(n) {
+    if (!n) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(2) + ' MB';
+  }
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // ------------------------------------------------------------ Tab 切换
+  var tabs = document.querySelectorAll('.ide-adm-tab');
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener('click', function () {
+      var name = this.getAttribute('data-tab');
+      for (var k = 0; k < tabs.length; k++) {
+        tabs[k].classList.toggle('is-on', tabs[k] === this);
+      }
+      $('adm-tab-projects').style.display = name === 'projects' ? '' : 'none';
+      $('adm-tab-assets').style.display = name === 'assets' ? '' : 'none';
+      $('adm-tab-guilib').style.display = name === 'guilib' ? '' : 'none';
+      if (name === 'assets') loadAssets();
+      if (name === 'guilib') loadGuiAssets();
+    });
+  }
+
+  // ------------------------------------------------------------ 作品管理
+  function loadProjects(page) {
+    pState.page = Math.max(1, page || 1);
+    var qs = '?page=' + pState.page + '&limit=' + pState.limit
+      + '&language=' + encodeURIComponent($('p-lang').value)
+      + '&shared=' + encodeURIComponent($('p-shared').value)
+      + '&q=' + encodeURIComponent($('p-q').value.trim());
+    var body = $('p-body');
+    body.innerHTML = '<tr><td colspan="9" class="ide-adm-empty">加载中…</td></tr>';
+    req(U.projects + qs).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || '加载失败');
+      pState.total = res.total;
+      renderProjects(res.items);
+      var maxPage = Math.max(1, Math.ceil(res.total / pState.limit));
+      $('p-count').textContent = '共 ' + res.total + ' 个作品';
+      $('p-page').textContent = '第 ' + pState.page + ' / ' + maxPage + ' 页';
+      $('p-prev').disabled = pState.page <= 1;
+      $('p-next').disabled = pState.page >= maxPage;
+      $('p-all').checked = false;
+      syncDeleteBtn();
+    }).catch(function (e) {
+      body.innerHTML = '<tr><td colspan="9" class="ide-adm-empty">' + esc(e.message || e) + '</td></tr>';
+    });
+  }
+
+  function renderProjects(items) {
+    var body = $('p-body');
+    if (!items || !items.length) {
+      body.innerHTML = '<tr><td colspan="9" class="ide-adm-empty">没有符合条件的作品</td></tr>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var p = items[i];
+      var openUrl = U.langBase.replace('__LANG__', encodeURIComponent(p.language)) + '#' + p.pid;
+      html += '<tr>'
+        + '<td><input type="checkbox" class="p-pick" value="' + p.pid + '"></td>'
+        + '<td>' + p.pid + '</td>'
+        + '<td><div class="ide-adm-title">' + esc(p.title) + '</div></td>'
+        + '<td>' + esc(p.languageLabel) + '</td>'
+        + '<td>' + esc(p.ownerName) + '<div class="ide-adm-sub">uid ' + p.owner + '</div></td>'
+        + '<td><span class="ide-adm-pill ' + (p.shared ? 'ide-adm-pill--on' : 'ide-adm-pill--off') + '">'
+        + (p.shared ? '已公开' : '未公开') + '</span></td>'
+        + '<td>' + p.views + '</td>'
+        + '<td>' + fmtTime(p.updateAt) + '</td>'
+        + '<td><div class="ide-adm-ops">'
+        + '<a class="rounded button small" href="' + esc(openUrl) + '" target="_blank">打开</a>'
+        + '<button class="rounded button small p-share" data-pid="' + p.pid + '" data-shared="' + (p.shared ? 1 : 0) + '" type="button">'
+        + (p.shared ? '取消公开' : '公开') + '</button>'
+        + '<button class="rounded button small p-remove" data-pid="' + p.pid + '" data-title="' + esc(p.title) + '" type="button">删除</button>'
+        + '</div></td>'
+        + '</tr>';
+    }
+    body.innerHTML = html;
+
+    var picks = body.querySelectorAll('.p-pick');
+    for (var j = 0; j < picks.length; j++) picks[j].addEventListener('change', syncDeleteBtn);
+
+    var shares = body.querySelectorAll('.p-share');
+    for (var k = 0; k < shares.length; k++) {
+      shares[k].addEventListener('click', function () {
+        var pid = Number(this.getAttribute('data-pid'));
+        var shared = Number(this.getAttribute('data-shared')) ? 0 : 1;
+        var self = this;
+        self.disabled = true;
+        req(U.projectShare, { method: 'POST', body: { pid: pid, shared: shared } })
+          .then(function (res) {
+            if (!res || !res.ok) throw new Error((res && res.error) || '操作失败');
+            toast(shared ? '已公开到作品展示' : '已取消公开');
+            loadProjects(pState.page);
+          })
+          .catch(function (e) { toast(String(e.message || e)); self.disabled = false; });
+      });
+    }
+
+    var removes = body.querySelectorAll('.p-remove');
+    for (var m = 0; m < removes.length; m++) {
+      removes[m].addEventListener('click', function () {
+        var pid = Number(this.getAttribute('data-pid'));
+        var title = this.getAttribute('data-title');
+        if (!window.confirm('确定删除作品「' + title + '」(PID ' + pid + ') 吗？删除后无法恢复。')) return;
+        req(U.projectDelete, { method: 'POST', body: { pid: pid } }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || '删除失败');
+          toast('已删除');
+          loadProjects(pState.page);
+        }).catch(function (e) { toast(String(e.message || e)); });
+      });
+    }
+  }
+
+  function pickedPids() {
+    var out = [];
+    var picks = document.querySelectorAll('#p-body .p-pick');
+    for (var i = 0; i < picks.length; i++) if (picks[i].checked) out.push(Number(picks[i].value));
+    return out;
+  }
+
+  function syncDeleteBtn() {
+    var n = pickedPids().length;
+    var all = document.querySelectorAll('#p-body .p-pick');
+    $('p-delete').disabled = n === 0;
+    $('p-delete').textContent = n ? ('删除选中（' + n + '）') : '删除选中';
+    $('p-all').checked = all.length > 0 && n === all.length;
+  }
+
+  $('p-all').addEventListener('change', function () {
+    var on = this.checked;
+    var picks = document.querySelectorAll('#p-body .p-pick');
+    for (var i = 0; i < picks.length; i++) picks[i].checked = on;
+    syncDeleteBtn();
+  });
+
+  $('p-delete').addEventListener('click', function () {
+    var pids = pickedPids();
+    if (!pids.length) return;
+    if (!window.confirm('确定删除选中的 ' + pids.length + ' 个作品吗？删除后无法恢复。')) return;
+    var btn = this;
+    btn.disabled = true;
+    req(U.projectDelete, { method: 'POST', body: { pids: pids } }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || '删除失败');
+      toast('已删除 ' + res.deleted + ' 个作品');
+      loadProjects(pState.page);
+    }).catch(function (e) { toast(String(e.message || e)); btn.disabled = false; });
+  });
+
+  $('p-search').addEventListener('click', function () { loadProjects(1); });
+  $('p-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') loadProjects(1); });
+  $('p-lang').addEventListener('change', function () { loadProjects(1); });
+  $('p-shared').addEventListener('change', function () { loadProjects(1); });
+  $('p-prev').addEventListener('click', function () { loadProjects(pState.page - 1); });
+  $('p-next').addEventListener('click', function () { loadProjects(pState.page + 1); });
+
+  // ------------------------------------------------------------ 素材库
+  function loadAssets() {
+    var body = $('a-body');
+    body.innerHTML = '<tr><td colspan="7" class="ide-adm-empty">加载中…</td></tr>';
+    req(U.assets + '?kind=' + encodeURIComponent($('a-filter').value)).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || '加载失败');
+      if (!res.items.length) {
+        body.innerHTML = '<tr><td colspan="7" class="ide-adm-empty">还没有上传过素材，'
+          + '在右上角填好名称、选好文件后点「上传到素材库」</td></tr>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < res.items.length; i++) {
+        var it = res.items[i];
+        var tagHtml = '';
+        for (var t = 0; t < it.tags.length; t++) tagHtml += '<span class="ide-adm-tag">' + esc(it.tags[t]) + '</span>';
+        html += '<tr>'
+          + '<td>' + esc(it.kindLabel) + '</td>'
+          + '<td><div class="ide-adm-title">' + esc(it.name) + '</div></td>'
+          + '<td>' + (tagHtml || '<span class="ide-adm-muted">—</span>') + '</td>'
+          + '<td><div class="ide-adm-sub" style="margin:0;">' + esc(it.md5ext) + '</div>'
+          + (it.rate ? '<div class="ide-adm-sub">' + it.rate + ' Hz · ' + it.sampleCount + ' 采样</div>' : '')
+          + (it.rotationCenterX !== undefined
+            ? '<div class="ide-adm-sub">旋转中心 ' + it.rotationCenterX + ', ' + it.rotationCenterY + '</div>' : '')
+          + '</td>'
+          + '<td>' + fmtSize(it.size) + '</td>'
+          + '<td>' + fmtTime(it.createAt) + '</td>'
+          + '<td><button class="rounded button small a-remove" data-kind="' + esc(it.kind)
+          + '" data-md5ext="' + esc(it.md5ext) + '" data-name="' + esc(it.name) + '" type="button">移除</button></td>'
+          + '</tr>';
+      }
+      body.innerHTML = html;
+      var btns = body.querySelectorAll('.a-remove');
+      for (var j = 0; j < btns.length; j++) {
+        btns[j].addEventListener('click', function () {
+          var kind = this.getAttribute('data-kind');
+          var md5ext = this.getAttribute('data-md5ext');
+          if (!window.confirm('把素材「' + this.getAttribute('data-name') + '」从素材库里移除？')) return;
+          this.disabled = true;
+          req(U.assetDelete, { method: 'POST', body: { kind: kind, md5ext: md5ext } }).then(function (r) {
+            if (!r || !r.ok) throw new Error((r && r.error) || '移除失败');
+            toast('已移除');
+            loadAssets();
+          }).catch(function (e) { toast(String(e.message || e)); });
+        });
+      }
+    }).catch(function (e) {
+      body.innerHTML = '<tr><td colspan="7" class="ide-adm-empty">' + esc(e.message || e) + '</td></tr>';
+    });
+  }
+
+  $('a-upload').addEventListener('click', function () {
+    var kind = $('a-kind').value;
+    var name = $('a-name').value.trim();
+    var tags = $('a-tags').value.trim();
+    var file = $('a-file').files && $('a-file').files[0];
+    if (!name) { toast('先填素材名称'); return; }
+    if (!file) { toast('先选择要上传的文件'); return; }
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '上传中…';
+    var qs = '?kind=' + encodeURIComponent(kind)
+      + '&name=' + encodeURIComponent(name)
+      + '&tags=' + encodeURIComponent(tags)
+      + '&filename=' + encodeURIComponent(file.name);
+    req(U.assetUpload + qs, { method: 'POST', raw: file })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || '上传失败');
+        toast('已上传：' + name + '（' + fmtSize(res.size) + '）');
+        $('a-name').value = '';
+        $('a-tags').value = '';
+        $('a-file').value = '';
+        $('a-filter').value = kind;
+        loadAssets();
+      })
+      .catch(function (e) { toast(String(e.message || e)); })
+      .then(function () { btn.disabled = false; btn.textContent = '上传到素材库'; });
+  });
+
+  $('a-filter').addEventListener('change', loadAssets);
+
+  // ------------------------------------------------------------ GUI 素材库
+  function loadGuiAssets() {
+    var body = $('g-body');
+    body.innerHTML = '<tr><td colspan="5" class="ide-adm-empty">加载中…</td></tr>';
+    req(U.guiAssets).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || '加载失败');
+      if (!res.items.length) {
+        body.innerHTML = '<tr><td colspan="5" class="ide-adm-empty">还没有公共 GUI 素材，'
+          + '选好文件后点「上传到 GUI 素材库」</td></tr>';
+        $('g-count').textContent = '共 0 个';
+        return;
+      }
+      $('g-count').textContent = '共 ' + res.items.length + ' 个';
+      var html = '';
+      for (var i = 0; i < res.items.length; i++) {
+        var it = res.items[i];
+        html += '<tr>'
+          + '<td>' + esc(it.kindLabel) + '</td>'
+          + '<td>' + esc(it.name) + '</td>'
+          + '<td>' + fmtSize(it.size) + '</td>'
+          + '<td>' + fmtTime(it.createAt) + '</td>'
+          + '<td><button class="rounded button small g-remove" data-id="' + esc(it.id)
+          + '" data-name="' + esc(it.name) + '" type="button">移除</button></td>'
+          + '</tr>';
+      }
+      body.innerHTML = html;
+      var btns = body.querySelectorAll('.g-remove');
+      for (var j = 0; j < btns.length; j++) {
+        btns[j].addEventListener('click', function () {
+          var id = this.getAttribute('data-id');
+          if (!window.confirm('把「' + this.getAttribute('data-name') + '」从公共素材库移除？')) return;
+          this.disabled = true;
+          req(U.guiAssetDelete, { method: 'POST', body: { id: id } }).then(function (r) {
+            if (!r || !r.ok) throw new Error((r && r.error) || '移除失败');
+            toast('已移除');
+            loadGuiAssets();
+          }).catch(function (e) { toast(String(e.message || e)); });
+        });
+      }
+    }).catch(function (e) {
+      body.innerHTML = '<tr><td colspan="5" class="ide-adm-empty">' + esc(e.message || e) + '</td></tr>';
+    });
+  }
+
+  $('g-upload').addEventListener('click', function () {
+    var file = $('g-file').files && $('g-file').files[0];
+    if (!file) { toast('先选择要上传的文件'); return; }
+    var name = $('g-name').value.trim() || file.name;
+    if (!/\./.test(name)) name += '.' + (file.name.split('.').pop() || '');
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = '上传中…';
+    var qs = '?name=' + encodeURIComponent(name) + '&filename=' + encodeURIComponent(file.name);
+    req(U.guiAssetUpload + qs, { method: 'POST', raw: file }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || '上传失败');
+      toast('已上传：' + res.name);
+      $('g-name').value = '';
+      $('g-file').value = '';
+      loadGuiAssets();
+    }).catch(function (e) { toast(String(e.message || e)); })
+      .then(function () { btn.disabled = false; btn.textContent = '上传到 GUI 素材库'; });
+  });
+
+  loadProjects(1);
+})();
+</script>
+{% endblock %}

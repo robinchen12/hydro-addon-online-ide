@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ meta.label }} · 在线编程</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: #eef1f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+</style>
+</head>
+<body class="ide-page">
+
+<header class="pg-top">
+  <div class="pg-top__brand">
+    <span class="pg-top__name">{{ meta.label }}</span>
+    <span class="pg-top__tag">在线编程</span>
+  </div>
+
+  <nav class="pg-langtabs">
+    {% for lang in languages %}
+    <a class="pg-langtab{% if lang.language == language %} is-on{% endif %}"
+       href="{{ url('ide_language', language=lang.language) }}">{{ lang.label }}</a>
+    {% endfor %}
+  </nav>
+
+  <div class="pg-top__actions">
+    <input id="work-title" class="pg-input" type="text" maxlength="100" placeholder="作品名称">
+    {% if meta.kind == 'code' %}
+    <button id="btn-run" class="pg-btn pg-btn--primary" type="button">运行</button>
+    {% endif %}
+    <button id="btn-new" class="pg-btn" type="button">新建</button>
+    <button id="btn-save" class="pg-btn" type="button">保存到云端</button>
+    <button id="btn-my" class="pg-btn" type="button">我的作品</button>
+    {% if examples and examples.length %}
+    <select id="pg-example" class="pg-select">
+      <option value="">示例…</option>
+      {% for item in examples %}
+      <option value="{{ loop.index0 }}">{{ item.title }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <a href="{{ url('ide_examples') }}" class="pg-btn">示例作品</a>
+    {% if handler.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM) %}
+    <a href="{{ url('ide_admin') }}" class="pg-btn">管理</a>
+    {% endif %}
+  </div>
+
+  <a class="pg-back" href="{{ url('ide') }}">← 返回在线编程</a>
+</header>
+
+<main class="pg-main">
+
+        <!-- ===================== Python ===================== -->
+        {% if language == 'python' %}
+        <div class="ide-split ide-split--py">
+          <div class="ide-col">
+            <div class="ide-col-head">
+              <strong>{{ _('代码编辑器') }}</strong>
+              <span class="ide-fontctl">
+                <button type="button" class="ide-fontctl__btn" data-fontctl="-1" title="{{ _('缩小字号') }}">A-</button>
+                <span class="ide-fontctl__val" data-fontctl-val>16</span>
+                <button type="button" class="ide-fontctl__btn" data-fontctl="1" title="{{ _('放大字号') }}">A+</button>
+              </span>
+              <span class="ide-head-right">{{ _('Python 3 · Skulpt') }}</span>
+            </div>
+            <div class="ide-editor-wrap">
+              <textarea id="py-code">import turtle
+
+t = turtle.Turtle()
+for i in range(6):
+    t.forward(100)
+    t.right(60)
+
+turtle.done()</textarea>
+            </div>
+          </div>
+          <div class="ide-col">
+            <div class="ide-col-head">
+              <strong>{{ _('运行结果') }}</strong>
+              <button class="rounded button small ide-head-right" type="button" onclick="Py.clearOutput()">{{ _('清除') }}</button>
+            </div>
+            <div id="py-canvas-box">
+              <div id="py-canvas"></div>
+            </div>
+            <!-- 没画之前这里是一块白，用 :empty 给它一句提示；一旦 Skulpt 画上 canvas，提示自动消失 -->
+            <!-- 运行输入与程序输出左右并排，把整块高度让给上方的绘图区 -->
+            <div class="ide-py-io">
+              <div class="ide-pane ide-py-io__pane ide-py-io__pane--input">
+                <div class="ide-col-head">
+                  <strong>{{ _('运行输入') }}（stdin）</strong>
+                  <span class="ide-head-right">
+                    {{ _('input() 每次读一行') }}
+                    <button class="rounded button small" type="button" onclick="Py.clearInput()">{{ _('清除') }}</button>
+                  </span>
+                </div>
+                <textarea id="py-input" spellcheck="false" placeholder="{{ _('每行一条，如：小明 12') }}"></textarea>
+              </div>
+              <div class="ide-pane ide-py-io__pane ide-py-io__pane--output">
+                <div class="ide-col-head">
+                  <strong>{{ _('程序输出') }}（stdout）</strong>
+                  <span class="ide-head-right">{{ _('print() 与输入回显') }}</span>
+                </div>
+                <textarea id="py-output" readonly spellcheck="false"
+                          placeholder="{{ _('点右上角「运行」，程序的输出会显示在这里') }}"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ide-tip">
+          {{ _('Python 在浏览器中运行（Skulpt），支持 turtle 绘图与常见标准库；代码不会上传到服务器，只有保存作品时才会提交。程序里的 input() 会按顺序从右侧「运行输入」逐行读取，输入行用完后会提示补充。快捷键：Ctrl + Enter 运行。') }}
+        </div>
+        {% endif %}
+
+        <!-- ===================== C++ ===================== -->
+        {% if language == 'cpp' %}
+        <div class="ide-split">
+          <div class="ide-col">
+            <div class="ide-col-head">
+              <strong>{{ _('代码编辑器') }}</strong>
+              <span class="ide-fontctl">
+                <button type="button" class="ide-fontctl__btn" data-fontctl="-1" title="{{ _('缩小字号') }}">A-</button>
+                <span class="ide-fontctl__val" data-fontctl-val>16</span>
+                <button type="button" class="ide-fontctl__btn" data-fontctl="1" title="{{ _('放大字号') }}">A+</button>
+              </span>
+              <span class="ide-head-right">C++17 · g++ -O2</span>
+            </div>
+            <div class="ide-editor-wrap">
+              <textarea id="cpp-code" spellcheck="false">#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    int a, b;
+    cin &gt;&gt; a &gt;&gt; b;          // 从右侧「运行输入」里读数据
+    cout &lt;&lt; a + b &lt;&lt; endl;
+    return 0;
+}</textarea>
+            </div>
+          </div>
+          <div class="ide-col">
+            <div class="ide-pane ide-pane--input">
+              <div class="ide-col-head">
+                <strong>{{ _('运行输入') }}（stdin）</strong>
+                <span class="ide-head-right">
+                  {{ _('程序用 cin / scanf 从这里读；每行一个') }}
+                  <button class="rounded button small" type="button" onclick="Cpp.clearInput()">{{ _('清除') }}</button>
+                </span>
+              </div>
+              <textarea id="cpp-input" spellcheck="false" placeholder="{{ _('例如：3 5') }}">3 5</textarea>
+            </div>
+            <div class="ide-pane ide-pane--output">
+              <div class="ide-col-head">
+                <strong>{{ _('运行结果') }}</strong>
+                <button class="rounded button small" type="button" onclick="Cpp.clearOutput()">{{ _('清除') }}</button>
+              </div>
+              <textarea id="cpp-output" readonly spellcheck="false"
+                        placeholder="{{ _('点右上角「运行」，编译与运行结果会显示在这里') }}"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="ide-tip">
+          {{ _('C++ 在服务器端用 g++ -std=c++17 编译后运行，右侧输入框的内容会作为标准输入喂给程序。编译 20 秒、运行 10 秒超时；运行时限内存 512MB、CPU 10 秒、最多 64 个进程。快捷键：Ctrl + Enter 运行。') }}
+        </div>
+        {% endif %}
+
+        <!-- ===================== Scratch ===================== -->
+        {% if language == 'scratch' %}
+        <iframe id="scratch-frame" class="ide-frame" src="about:blank" allow="microphone; camera; clipboard-write"></iframe>
+        {% endif %}
+
+        <!-- ===================== ScratchJr ===================== -->
+        {% if language == 'scratchjr' %}
+        <iframe id="scratchjr-frame" class="ide-frame" src="about:blank"></iframe>
+        {% endif %}
+
+</main>
+
+<!-- 我的作品 -->
+<div id="work-modal" class="ide-modal">
+  <div class="ide-modal-box">
+    <div class="ide-modal-head">
+      <strong>{{ _('我的') }} {{ meta.label }} {{ _('作品') }}</strong>
+      <button class="rounded button small" type="button" onclick="Works.close()">{{ _('关闭') }}</button>
+    </div>
+    <div class="ide-modal-body" id="work-list"></div>
+  </div>
+</div>
+
+<style>
+  /* 配色跟随站点全局主题：浅色是默认值，html.theme--dark 时整组换掉 */
+  .ide-page {
+    --ide-bg: #fff;
+    --ide-panel: #f7f8fa;
+    --ide-panel-2: #eef1f5;
+    --ide-line: #dfe3e8;
+    --ide-text: #2f3640;
+    --ide-muted: #7a8494;
+    --ide-accent: #00bfa5;
+    --ide-strong: #0f172a;
+    --ide-btn-bg: #fff;
+    --ide-btn-line: #cfd6df;
+    --ide-btn-text: #334155;
+    --ide-code-bg: #fff;
+    --ide-code: #1f2937;
+    --ide-placeholder: #9aa4b2;
+    background: var(--ide-bg);
+  }
+  html.theme--dark .ide-page {
+    --ide-bg: #0b1220;
+    --ide-panel: #0f172a;
+    --ide-panel-2: #111c2e;
+    --ide-line: #1e293b;
+    --ide-text: #cbd5e1;
+    --ide-muted: #94a3b8;
+    --ide-strong: #f8fafc;
+    --ide-btn-bg: #16233a;
+    --ide-btn-line: #334155;
+    --ide-btn-text: #e2e8f0;
+    --ide-code-bg: #0d1728;
+    --ide-code: #d4d4d4;
+    --ide-placeholder: #64748b;
+  }
+  /* ---------------- 统一整页顶栏（和各语言页面保持一致） ---------------- */
+  .pg-top { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px;
+    box-sizing: border-box;
+    flex: 0 0 auto; flex-wrap: wrap;
+    background: var(--ide-bg); border-bottom: 1px solid var(--ide-line); }
+  .pg-top__brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .pg-top__name { font-size: 16px; font-weight: 700; color: var(--ide-strong); white-space: nowrap; }
+  .pg-top__tag { font-size: 12px; color: var(--ide-muted); white-space: nowrap; }
+  .pg-top__actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+    flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
+
+  .pg-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px;
+    border: 1px solid var(--ide-btn-line); border-radius: 6px; background: var(--ide-btn-bg);
+    color: var(--ide-text); font-size: 13px; line-height: 1; cursor: pointer;
+    text-decoration: none; white-space: nowrap; }
+  /* 和 Python 页一致：控件尺寸含边框，四个语言页顶栏高度才能完全对齐 */
+  .pg-btn, .pg-input, .pg-select, .pg-back, .pg-langtab { box-sizing: border-box; }
+  .pg-btn:hover { border-color: #c2ccd8; background: var(--ide-panel-2); }
+  .pg-btn--primary { background: var(--ide-accent); border-color: var(--ide-accent); color: #fff; font-weight: 600; }
+  .pg-btn--primary:hover { background: #00a892; border-color: #00a892; color: #fff; }
+
+  .pg-input { height: 30px; width: 160px; padding: 0 10px; border: 1px solid var(--ide-line);
+    border-radius: 6px; background: var(--ide-bg); color: var(--ide-text); font-size: 13px; outline: none; }
+  .pg-input::placeholder { color: var(--ide-placeholder); }
+  .pg-input:focus { border-color: var(--ide-accent); }
+  .pg-select { height: 30px; width: 200px; max-width: 200px; padding: 0 6px; border: 1px solid var(--ide-line);
+    border-radius: 6px; background: var(--ide-bg); color: var(--ide-text); font-size: 12px; }
+
+  /* 返回按钮：粗描边 + 主色，一眼就能找到 */
+  .pg-back { display: inline-flex; align-items: center; flex: 0 0 auto; height: 32px; padding: 0 14px;
+    border: 1.5px solid var(--ide-accent); border-radius: 6px; background: var(--ide-bg);
+    color: var(--ide-accent); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .pg-back:hover { background: var(--ide-accent); color: #fff; }
+
+  /* 顶栏里的语言切换（四个按钮直接放在顶层，不再单占一行） */
+  .pg-langtabs { grid-area: tabs; justify-self: start; display: flex; align-items: center; gap: 2px; flex: 0 0 auto; padding: 3px;
+    border: 1px solid var(--ide-line); border-radius: 999px; background: var(--ide-panel-2); }
+  .pg-langtab { padding: 3px 11px; border: 1px solid transparent; border-radius: 999px;
+    background: transparent; color: var(--ide-muted); font-size: 12px; line-height: 18px;
+    text-decoration: none; white-space: nowrap; }
+  .pg-langtab:hover { color: var(--ide-strong); }
+  .pg-langtab.is-on { background: var(--ide-accent); border-color: var(--ide-accent); color: #fff; font-weight: 600; }
+
+  .pg-main { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
+    padding: 12px; box-sizing: border-box; overflow-y: auto; }
+
+  /* 页面内部的站点按钮补一套统一样式（脱离 layout 后这些类不再自带样式） */
+  .ide-page .button { display: inline-flex; align-items: center; height: 30px; padding: 0 12px;
+    border: 1px solid var(--ide-btn-line); border-radius: 6px; background: var(--ide-btn-bg);
+    color: var(--ide-text); font-size: 13px; cursor: pointer; text-decoration: none; }
+  .ide-page .button.small { height: 24px; padding: 0 8px; font-size: 12px; }
+  .ide-page .button.primary { background: var(--ide-accent); border-color: var(--ide-accent); color: #fff; }
+  .ide-page .button:hover { border-color: var(--ide-accent); }
+
+  /* 在线编程页也别让 AI / 搜索悬浮件挡住输出区 */
+  body:has(.ide-page) .omnibar-toggle,
+  body:has(.ide-page) #ai-chat-toggle { display: none !important; }
+
+  @media (max-width: 560px) {
+    .pg-top { padding: 8px 12px; }
+  }
+
+  /* 满屏分栏：占满顶栏之外的整块区域 */
+  .ide-split { flex: 1 1 auto; min-height: 0; display: flex; gap: 12px; }
+  .ide-col { flex: 1 1 50%; min-width: 0; display: flex; flex-direction: column;
+             border: 1px solid var(--ide-line); border-radius: 8px; overflow: hidden; background: var(--ide-panel); }
+  .ide-col-head { display: flex; align-items: center; justify-content: space-between;
+                  padding: 8px 12px; background: var(--ide-panel-2); border-bottom: 1px solid var(--ide-line);
+                  font-size: 13px; color: var(--ide-text); }
+  .ide-col-head .button { background: var(--ide-btn-bg); border-color: var(--ide-btn-line); color: var(--ide-btn-text); }
+  .ide-col-head .button:hover { border-color: var(--ide-accent); color: var(--ide-strong); }
+  .ide-head-right { font-size: 12px; color: var(--ide-muted); }
+  .ide-editor-wrap { flex: 1 1 auto; min-height: 0; position: relative; }
+  .ide-editor-wrap textarea { width: 100%; height: 100%; border: 0; padding: 12px; resize: none; outline: none;
+                              font-family: Consolas, 'Courier New', monospace; font-size: 14px; line-height: 1.5;
+                              background: var(--ide-code-bg); color: var(--ide-code); box-sizing: border-box; }
+  .ide-col > textarea { flex: 1 1 auto; width: 100%; border: 0; padding: 12px; resize: none; outline: none;
+                        font-family: Consolas, 'Courier New', monospace; font-size: 14px; line-height: 1.5;
+                        background: var(--ide-code-bg); color: var(--ide-code); box-sizing: border-box; }
+  /* 右侧栏拆成上下两块：上面是运行输入，下面是运行结果 */
+  .ide-pane { display: flex; flex-direction: column; min-height: 0; }
+  .ide-pane--input { flex: 0 0 34%; border-bottom: 1px solid var(--ide-line); }
+  .ide-pane--output { flex: 1 1 auto; }
+  .ide-pane > textarea { flex: 1 1 auto; width: 100%; border: 0; padding: 12px; resize: none; outline: none;
+                         font-family: Consolas, 'Courier New', monospace; font-size: 14px; line-height: 1.5;
+                         background: var(--ide-code-bg); color: var(--ide-code); box-sizing: border-box; }
+  #py-output::placeholder, #cpp-output::placeholder,
+  #py-input::placeholder, #cpp-input::placeholder { color: var(--ide-placeholder); }
+  #py-canvas-box { height: 260px; flex: 0 0 auto; border-bottom: 1px solid var(--ide-line);
+                   background: var(--ide-bg); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  /* Python 页专属：绘图区吃掉全部剩余高度，输入与输出改成左右并排 */
+  .ide-split--py { min-height: 620px; }
+  .ide-split--py > .ide-col:first-child { flex: 0 0 44%; }
+  .ide-split--py > .ide-col:last-child { flex: 1 1 56%; }
+  .ide-split--py #py-canvas-box { height: auto; flex: 1 1 auto; min-height: 380px; }
+  .ide-py-io { display: flex; flex: 0 0 188px; min-height: 0; background: var(--ide-panel); }
+  .ide-py-io__pane { flex: 1 1 58%; min-width: 0; }
+  .ide-py-io__pane--input { flex: 0 0 42%; border-right: 1px solid var(--ide-line); }
+  .ide-py-io .ide-col-head { padding: 6px 10px; font-size: 12.5px; }
+  .ide-py-io .ide-col-head .ide-head-right { white-space: nowrap; }
+  /* turtle 画布：白底只铺在容器上，Skulpt 叠的几层 canvas 保持透明，才能看到画笔层 */
+  #py-canvas canvas { background: transparent; display: block; }
+  #py-canvas .ide-gui-shot { display: block; max-width: 100%; max-height: 100%; object-fit: contain; margin: 0 auto; }
+  #py-canvas { width: 100%; height: 100%; background: #fff; position: relative; }
+  #py-canvas:empty { display: flex; align-items: center; justify-content: center; }
+  #py-canvas:empty::after { content: '运行 turtle / pygame / tkinter 程序时，画面会显示在这里'; color: var(--ide-placeholder); font-size: 13px; }
+  .ide-tip { margin-top: 10px; font-size: 12.5px; color: var(--ide-muted); line-height: 1.7; }
+  /* Scratch / ScratchJr 编辑器内容较高，给最小高度，窗口不够时整页可滚动，避免底部工具栏被裁 */
+  .ide-frame { flex: 1 1 auto; min-height: 640px; width: 100%; height: auto;
+               border: 1px solid var(--ide-line); border-radius: 8px; background: #fff; }
+  .ide-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 9999; }
+  .ide-modal.open { display: flex; align-items: center; justify-content: center; }
+  .ide-modal-box { width: 90%; max-width: 900px; max-height: 80vh; background: #fff; border-radius: 8px;
+                   display: flex; flex-direction: column; overflow: hidden; }
+  .ide-modal-head { display: flex; align-items: center; justify-content: space-between;
+                    padding: 12px 16px; border-bottom: 1px solid #eee; }
+  .ide-modal-body { padding: 12px 16px; overflow: auto; }
+  .ide-work-item { display: flex; align-items: center; justify-content: space-between;
+                   padding: 10px 12px; border: 1px solid #eee; border-radius: 6px; margin-bottom: 8px; }
+  .ide-work-item .meta { font-size: 12px; color: #999; margin-left: 8px; }
+  .ide-work-item .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 3px;
+                        background: #eef1ff; color: #3d5afe; font-size: 11px; line-height: 17px; }
+  .ide-fontctl { display: inline-flex; align-items: center; gap: 4px; margin-left: 12px; }
+  .ide-fontctl__btn { padding: 1px 8px; border: 1px solid var(--ide-btn-line); background: var(--ide-btn-bg);
+                      color: var(--ide-btn-text);
+                      border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1.7;
+                      font-family: inherit; }
+  .ide-fontctl__btn:hover { border-color: var(--ide-accent); color: var(--ide-strong); }
+  .ide-fontctl__btn:disabled { opacity: .4; cursor: default; border-color: var(--ide-line); color: var(--ide-muted); }
+  .ide-fontctl__val { min-width: 28px; text-align: center; font-size: 12px; color: var(--ide-muted);
+                      font-variant-numeric: tabular-nums; }
+  .ide-editor-wrap .CodeMirror,
+  .ide-editor-wrap .CodeMirror-lines,
+  .ide-editor-wrap .CodeMirror pre,
+  .ide-editor-wrap .CodeMirror pre.CodeMirror-line,
+  .ide-editor-wrap .CodeMirror pre.CodeMirror-line-like {
+    font-size: var(--ide-font-size, 16px) !important;
+  }
+  .ide-editor-wrap .CodeMirror { height: 100% !important; }
+  .ide-editor-wrap .CodeMirror-gutters { border-right: 1px solid var(--ide-line); }
+  /* 只有代码编辑器跟随字号，输入/输出区保持固定大小 */
+  .ide-editor-wrap textarea, #cpp-code { font-size: var(--ide-font-size, 16px); }
+  @media (max-width: 900px) {
+    .pg-main { overflow: auto; }
+    .ide-split { flex-direction: column; height: auto; }
+    .ide-col { height: 460px; flex: none; }
+    /* Python 页上下堆叠后，右栏要同时容得下大画布与并排的输入/输出 */
+    .ide-split--py > .ide-col:first-child { height: 400px; flex: none; }
+    .ide-split--py > .ide-col:last-child { height: 620px; flex: none; }
+    .ide-frame { flex: none; height: 70vh; }
+  }
+  @media (max-width: 620px) {
+    /* 窄屏把输入/输出改回上下，避免两块都挤成一条缝 */
+    .ide-py-io { flex-direction: column; flex-basis: 280px; }
+    .ide-py-io__pane--input { flex: 1 1 50%; border-right: 0; border-bottom: 1px solid var(--ide-line); }
+    .ide-py-io__pane--output { flex: 1 1 50%; }
+    .ide-split--py > .ide-col:last-child { height: 720px; }
+  }
+</style>
+
+<script>
+  window.__IDE__ = {
+    language: {{ language | dump | safe }},
+    userId: {{ (UserContext._id if UserContext else 0) | default(0) | dump | safe }},
+    userName: {{ (UserContext.uname if UserContext else '') | default('') | dump | safe }},
+    nickName: {{ ((UserContext.displayName if UserContext else '') or (UserContext.uname if UserContext else '') or '') | default('') | dump | safe }},
+    avatar: {{ ((UserContext.avatarUrl if UserContext else '') or '') | default('') | dump | safe }},
+    url: {
+      execute: '{{ url("ide_execute") }}',
+      projects: '{{ url("ide_projects") }}',
+      save: '{{ url("ide_project_save") }}',
+      del: '{{ url("ide_project_delete") }}',
+      share: '{{ url("ide_project_share") }}',
+      load: '{{ url("ide_project_load", pid=999999) }}'.replace('999999', ''),
+      raw: '{{ url("ide_project_raw", pid=999999) }}'.replace('999999', ''),
+      thumb: '{{ url("ide_project_thumb", pid=999999) }}'.replace('999999', ''),
+      langBase: '{{ url("ide_language", language="python") }}',
+      scratchEditor: '/scratch3/editor.html',
+      scratchjrEditor: '/scratchjr/editor.html',
+      scratchjrLobby: '/scratchjr/home.html',
+      // 本插件独立的缓存版本号，格式 online-ide-YYYYMMDDNN（改动 public/scratchjr 或本模板后序号 +1）
+      // 版本档案与回滚方式见 plugins/06-openbpjudge/online-ide/_versions/README.md
+      version: 'online-ide-2.4.10'
+    },
+    examples: {{ examples | dump | safe }},
+  };
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  var Base = window.__IDE__;
+  var LANG = Base.language;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function request(url, options) {
+    options = options || {};
+    return fetch(url, {
+      method: options.method || 'GET',
+      credentials: 'same-origin',
+      headers: Object.assign(
+        { 'Accept': 'application/json' },
+        options.body ? { 'Content-Type': 'application/json' } : {},
+        options.headers || {}
+      ),
+      body: options.body ? JSON.stringify(options.body) : undefined
+    }).then(function (r) { return r.json(); });
+  }
+
+  function blobToBase64(blob, cb) {
+    var reader = new FileReader();
+    reader.onloadend = function () {
+      var s = String(reader.result || '');
+      cb(s.indexOf(',') >= 0 ? s.split(',').pop() : s);
+    };
+    reader.readAsDataURL(blob);
+  }
+
+  function toast(msg) {
+    var box = $('ide-toast');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ide-toast';
+      box.style.cssText = 'position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:10000;'
+        + 'background:rgba(0,0,0,.82);color:#fff;padding:10px 18px;border-radius:6px;font-size:14px;'
+        + 'max-width:70vw;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .25s;';
+      document.body.appendChild(box);
+    }
+    box.textContent = msg;
+    box.style.opacity = '1';
+    box.style.display = 'block';
+    if (box.__timer) clearTimeout(box.__timer);
+    box.__timer = setTimeout(function () { box.style.opacity = '0'; }, 2600);
+  }
+
+  function goLanguage(lang, pid) {
+    window.location.href = Base.url.langBase.replace(/python$/, lang) + (pid ? ('#' + pid) : '');
+  }
+
+  var state = { pid: 0, changed: false };
+
+  // ------------------------------------------------------------------
+  // Python（Skulpt）
+  // ------------------------------------------------------------------
+  var Py = {
+    ready: false,
+    loading: false,
+    editor: null,
+    inputLines: [],
+    inputPos: 0,
+
+    ensure: function (cb) {
+      var self = this;
+      if (this.ready) { cb(); return; }
+      if (this.loading) {
+        var t = setInterval(function () {
+          if (self.ready) { clearInterval(t); cb(); } else if (!self.loading) { clearInterval(t); self.ensure(cb); }
+        }, 100);
+        return;
+      }
+      this.loading = true;
+      var css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = '/python/css/CodeMirror.css';
+      document.head.appendChild(css);
+      var css2 = document.createElement('link');
+      css2.rel = 'stylesheet';
+      css2.href = '/python/css/solarized.css';
+      document.head.appendChild(css2);
+
+      loadScripts([
+        '/python/CodeMirror.js',
+        '/python/js/file-saver.js',
+        '/python/skulpt.min.js',
+        '/python/skulpt-stdlib.js',
+        '/python/mode/python.js'
+      ], function () {
+        self.editor = window.CodeMirror.fromTextArea($('py-code'), {
+          lineNumbers: true,
+          lineWrapping: true,
+          mode: 'python',
+          theme: 'default',
+          indentUnit: 4,
+          tabSize: 4
+        });
+        self.editor.setSize('100%', '100%');
+        self.editor.on('change', function () { state.changed = true; });
+        self.ready = true;
+        self.loading = false;
+        cb();
+      });
+    },
+
+    getCode: function () { return this.editor ? this.editor.getValue() : $('py-code').value; },
+    setCode: function (code) { if (this.editor) this.editor.setValue(code); else $('py-code').value = code; },
+    clearOutput: function () { $('py-output').value = ''; $('py-canvas').innerHTML = ''; },
+    clearInput: function () { var i = $('py-input'); if (i) { i.value = ''; i.focus(); } },
+
+    run: function () {
+      var self = this;
+      var preview = this.getCode();
+      if (isGuiPython(preview)) { self.runGui(preview); return; }
+      this.ensure(function () {
+        var src = self.getCode();
+        var out = $('py-output');
+        var inp = $('py-input');
+        out.value = '';
+        // 每次运行都重新取一份「标准输入」，按行顺序喂给 input()
+        self.inputLines = inp ? inp.value.replace(/\r\n/g, '\n').split('\n') : [];
+        self.inputPos = 0;
+
+        Sk.configure({
+          output: function (text) { out.value += text; out.scrollTop = out.scrollHeight; },
+          // 给 Skulpt 的 input() 提供数据源：每调用一次读一行，同时把提示符和读到的内容回显到输出区
+          inputfun: function (prompt) {
+            if (prompt) out.value += prompt;
+            if (self.inputPos >= self.inputLines.length) {
+              out.value += '\n[没有可用的输入了：请在右侧「运行输入」里补齐这一行后再运行]\n';
+              out.scrollTop = out.scrollHeight;
+              throw new Error('EOFError: 输入已用尽');
+            }
+            var line = self.inputLines[self.inputPos];
+            self.inputPos += 1;
+            out.value += line + '\n';
+            out.scrollTop = out.scrollHeight;
+            return line;
+          },
+          inputfunTakesPrompt: true,
+          read: function (x) {
+            if (Sk.builtinFiles === undefined || Sk.builtinFiles.files[x] === undefined) {
+              throw new Error("File not found: '" + x + "'");
+            }
+            return Sk.builtinFiles.files[x];
+          },
+          yieldLimit: 1000
+        });
+
+        var box = $('py-canvas-box');
+        var w = box.clientWidth || 400;
+        var h = box.clientHeight || 320;
+        Sk.TurtleGraphics = Sk.TurtleGraphics || {};
+        Sk.TurtleGraphics.target = 'py-canvas';
+        Sk.TurtleGraphics.width = w;
+        Sk.TurtleGraphics.height = h;
+
+        Sk.misceval.asyncToPromise(function () {
+          return Sk.importMainWithBody('<stdin>', false, src, true);
+        }).then(function () {
+          resizeTurtleCanvases(w, h);
+        }, function (err) {
+          out.value += '\n' + String(err);
+          out.scrollTop = out.scrollHeight;
+          resizeTurtleCanvases(w, h);
+        });
+      });
+    },
+
+    // pygame / tkinter 浏览器里跑不了，交给服务器无头运行并把画面回传
+    runGui: function (src) {
+      var out = $('py-output');
+      var box = $('py-canvas');
+      if (!out || !box) return;
+      var lang = /tkinter/i.test(src) ? 'tkinter' : 'pygame';
+      out.value = '运行中…（' + lang + ' 在服务器无头运行）\n';
+      box.innerHTML = '';
+      request(Base.url.execute, {
+        method: 'POST',
+        body: { code: src, language: lang, input: '' }
+      })
+        .then(function (res) {
+          if (!res || !res.success) {
+            out.value = (res && res.error) || '执行失败';
+            return;
+          }
+          var text = res.output || '';
+          if (text && text.charAt(text.length - 1) !== '\n') text += '\n';
+          if (res.error) text += (text ? '\n' : '') + String(res.error).replace(/\s+$/, '') + '\n';
+          if (res.timedOut) text += '\n[ 运行超时，已强制结束 ]\n';
+          out.value = text;
+          if (res.image) {
+            var img = document.createElement('img');
+            img.src = res.image;
+            img.className = 'ide-gui-shot';
+            box.appendChild(img);
+          } else {
+            out.value += '\n（没有截到画面：确认代码创建了 pygame / tkinter 窗口）\n';
+          }
+        })
+        .catch(function (e) { out.value = '网络错误：' + e.message; });
+    }
+  };
+
+  function isGuiPython(src) {
+    return /\bpygame\b/i.test(src) || /\btkinter\b/i.test(src);
+  }
+
+  function resizeTurtleCanvases(w, h) {
+    var canvases = document.querySelectorAll('#py-canvas canvas');
+    for (var i = 0; i < canvases.length; i++) {
+      var c = canvases[i];
+      if (c.getContext) {
+        var ctx = c.getContext('2d');
+        var data = null;
+        try { data = ctx.getImageData(0, 0, c.width, c.height); } catch (e) { data = null; }
+        c.width = w;
+        c.height = h;
+        if (data) { try { ctx.putImageData(data, 0, 0); } catch (e) { /* ignore */ } }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // C++
+  // ------------------------------------------------------------------
+  var Cpp = {
+    clearOutput: function () { $('cpp-output').value = ''; },
+    clearInput: function () { var i = $('cpp-input'); if (i) { i.value = ''; i.focus(); } },
+    run: function () {
+      var out = $('cpp-output');
+      var inp = $('cpp-input');
+      if (!out) return;
+      out.value = '编译中…\n';
+      request(Base.url.execute, {
+        method: 'POST',
+        body: {
+          code: $('cpp-code').value,
+          language: 'cpp',
+          input: inp ? inp.value : ''
+        }
+      })
+        .then(function (res) {
+          if (!res || !res.success) {
+            out.value = (res && res.error) || '执行失败';
+            return;
+          }
+          var text = '';
+          if (res.stage === 'compile') {
+            // 编译没过，程序根本没跑起来
+            text = '编译失败：\n' + (res.error || '（编译器没有给出详细信息）') + '\n';
+          } else {
+            text = res.output ? res.output : '（程序没有输出）\n';
+            if (text.charAt(text.length - 1) !== '\n') text += '\n';
+            if (res.error) text += '\n' + String(res.error).replace(/\s+$/, '') + '\n';
+          }
+          var status;
+          if (res.timedOut) {
+            status = res.stage === 'compile'
+              ? '编译超时'
+              : '运行超时（超过 10 秒，可能是死循环，或程序还在等输入）';
+          } else if (res.stage === 'compile') {
+            status = '编译未通过，未运行';
+          } else if (res.exitCode === 0) {
+            status = '正常结束，退出码 0';
+          } else if ((res.exitCode === null || res.exitCode === undefined) && res.signal) {
+            var why = {
+              SIGSEGV: '段错误／数组越界',
+              SIGFPE: '除零等浮点异常',
+              SIGABRT: 'abort，常见于内存分配失败或 assert 失败',
+              SIGKILL: '被强制结束，通常是内存超限',
+              SIGBUS: '总线错误'
+            }[res.signal];
+            status = '被信号 ' + res.signal + ' 终止' + (why ? '（' + why + '）' : '');
+          } else {
+            status = '异常结束，退出码 ' + res.exitCode;
+          }
+          text += '\n[ ' + status + ' | 用时 ' + res.timeMs + ' ms ]';
+          out.value = text;
+        })
+        .catch(function (e) { out.value = '网络错误：' + e.message; });
+    }
+  };
+
+  // ------------------------------------------------------------------
+  // Scratch / ScratchJr
+  // ------------------------------------------------------------------
+  var Scratch = {
+    frame: null,
+    currentPid: -1,
+
+    ensure: function () {
+      if (!this.frame) this.frame = $('scratch-frame');
+      var pid = state.pid || 0;
+      if (this.currentPid === pid && this.frame.src && this.frame.src !== 'about:blank') return;
+      this.currentPid = pid;
+      var q = '?v=' + encodeURIComponent(Base.url.version)
+        + '&userid=' + encodeURIComponent(Base.userId)
+        + '&username=' + encodeURIComponent(Base.userName)
+        + '&nickname=' + encodeURIComponent(Base.nickName)
+        + '&avatar=' + encodeURIComponent(Base.avatar);
+      this.frame.src = Base.url.scratchEditor + q + (pid ? ('#' + pid) : '');
+    },
+
+    /** 从 iframe 地址栏里同步 Scratch 编辑器内部保存后的作品编号 */
+    syncPid: function () {
+      var win = this.frame && this.frame.contentWindow;
+      var hash = '';
+      try { hash = (win && win.location && win.location.hash) || ''; } catch (e) { hash = ''; }
+      var m = hash.match(/#(\d+)/);
+      if (!m) return 0;
+      var pid = Number(m[1]);
+      if (pid && pid !== state.pid) {
+        state.pid = pid;
+        this.currentPid = pid;
+        window.location.hash = '#' + pid;
+      }
+      return pid;
+    }
+  };
+
+  // ------------------------------------------------------------------
+  // ScratchJr
+  //
+  // app.bundle.js 对 editor.html 的入口约定（缺一不可）：
+  //   pmd5=<名字>   打开浏览器本地作品库里已有的作品
+  //   filepath=<url> 从该地址下载 .sjr 导入本地库后再打开
+  // 两者都没有时 Editor.currentProject 为 undefined，
+  // startLoad() 里的 Data.getObject(undefined) 会抛
+  //   TypeError: Cannot read properties of undefined (reading 'indexOf')
+  // 编辑器只剩空白舞台，不出角色与积木面板。所以任何一次 iframe 跳转都必须带其中之一。
+  // ------------------------------------------------------------------
+  var ScratchJr = {
+    frame: null,
+    currentPid: -1,     // 父页面当前要求打开的服务端作品号
+    pendingPid: 0,      // 正在打开的作品号（0 = 新建）
+    ready: false,       // iframe 内编辑器已回传 JrConfig.onLoaded
+    localName: '',      // iframe 内部为该作品生成的本地作品名（pmd5）
+    creating: false,    // 正在走「新建」流程（点完「+」到编辑器出现之间）
+    saving: false,      // 正在保存（防止重复点击 + 超时兜底）
+    watchdog: null,
+
+    editorUrl: function (pid, localName) {
+      // 注意：bundle 的 getUrlVars() 取值后不做 decode，
+      // 因此 filepath 只能用 encodeURI（保留 "/"）而不能用 encodeURIComponent，
+      // 否则 XHR 会打到 /scratchjr/%2Fide%2Fproject%2Fraw%2F<n> 这种错误相对地址上。
+      var url = Base.url.scratchjrEditor
+        + '?v=' + encodeURIComponent(Base.url.version)
+        + '&mode=edit';
+      if (localName) return url + '&pmd5=' + encodeURIComponent(localName);
+      if (pid) return url + '&filepath=' + encodeURI(Base.url.raw + pid);
+      return null;
+    },
+
+    lobbyUrl: function () {
+      return Base.url.scratchjrLobby + '?v=' + encodeURIComponent(Base.url.version);
+    },
+
+    clearWatchdog: function () {
+      if (this.watchdog) { clearTimeout(this.watchdog); this.watchdog = null; }
+    },
+
+    /** iframe 现在是不是停在大厅页（home.html）。用来判断「新建」到底生效了没有。 */
+    onLobby: function () {
+      var href = '';
+      try {
+        href = (this.frame && this.frame.contentWindow && this.frame.contentWindow.location.href) || '';
+      } catch (e) {
+        return false;
+      }
+      return href.indexOf('/scratchjr/home.html') >= 0;
+    },
+
+    /** 打开已有作品（pid > 0）或加载大厅（pid = 0） */
+    ensure: function () {
+      if (!this.frame) this.frame = $('scratchjr-frame');
+      var pid = state.pid || 0;
+      // 同一个作品、而且 iframe 确实停在编辑器里（不是退回大厅了），才跳过重载。
+      // 少了 onLobby 这一层判断的话，作品打开失败退回大厅后再点「打开」会因为
+      // currentPid 没变而被直接跳过，用户点多少次都没反应。
+      if (this.currentPid === pid && !this.onLobby()
+        && this.frame.src && this.frame.src !== 'about:blank') return;
+      this.currentPid = pid;
+      this.ready = false;
+      this.localName = '';
+      this.pendingPid = pid;
+      this.clearWatchdog();
+      if (pid) {
+        this.frame.src = this.editorUrl(pid, '');
+        this.armWatchdog(pid);
+      } else {
+        this.frame.src = this.lobbyUrl();
+      }
+    },
+
+    /**
+     * 打开已有作品时，若迟迟等不到编辑器的 onLoaded，说明 .sjr 导入失败
+     * （作品数据为空/损坏、或接口 404），此时退回大厅，
+     * 避免停在既没有角色也没有积木面板的白板上。
+     */
+    armWatchdog: function (pid) {
+      var self = this;
+      this.watchdog = setTimeout(function () {
+        self.watchdog = null;
+        if (self.ready || self.pendingPid !== pid || (state.pid || 0) !== pid) return;
+        toast('作品 #' + pid + ' 打开失败，已返回 ScratchJr 首页');
+        self.pendingPid = 0;
+        self.localName = '';
+        self.frame.src = self.lobbyUrl();
+      }, 12000);
+    },
+
+    /** iframe 现在是不是停在编辑器里（editor.html）。新建成功的唯一判据。 */
+    onEditor: function () {
+      var href = '';
+      try {
+        href = (this.frame && this.frame.contentWindow && this.frame.contentWindow.location.href) || '';
+      } catch (e) {
+        return false;
+      }
+      return href.indexOf('/scratchjr/editor.html') >= 0;
+    },
+
+    /**
+     * 新建作品。
+     * 「新建」这一步在 bundle 里只由大厅页自己实现（createNewProject → 本地建库 →
+     * 跳 editor.html?pmd5=…），父页面无法直接调用，所以这里进大厅后替用户点一下
+     * 内部的「+」方块，实现「点一次新建就直接进编辑器」。
+     *
+     * 为什么要反复点，而不是点一次就算：
+     *   大厅的「+」在列表渲染出来时就能点，但此时 bundle 的本地库（Database.open）
+     *   可能还没初始化完，这一次点击会被静默丢掉 —— 表现就是状态一直停在
+     *   「正在新建作品…」，编辑器永远不出来，接着「保存到云端」报「编辑器尚未就绪」。
+     *   所以这里改成：只要编辑器还没出现，就每隔 2 秒再点一次，直到 iframe 跳进
+     *   editor.html（新建成功的标志），或超过 25 秒后给出人工提示。
+     *
+     * 判据用「是否在 editor.html」而不是「是否离开大厅」：iframe 刚被赋值 src 时
+     * 还停在 about:blank，用后者会把这段正常的加载中状态误判成「已离开」而提前收工。
+     */
+    autoClickNew: function () {
+      var self = this;
+      var RETRY_MS = 2000;
+      var deadline = Date.now() + 25000;
+      var lastTry = 0;
+      (function tick() {
+        if ((state.pid || 0) !== 0) return;                 // 用户已切到别的作品
+        if (self.pendingPid !== 0) return;                  // 已进入打开流程
+        if (self.onEditor()) { self.creating = false; return; }   // 编辑器已经出现，新建成功
+
+        var now = Date.now();
+        var win = null;
+        var doc = null;
+        try { win = self.frame.contentWindow; doc = win && win.document; } catch (e) { doc = null; }
+        if (doc && now - lastTry >= RETRY_MS) {
+          var tile = doc.getElementById('newproject');
+          // 大厅的列表要等本地库查询回来才建出来，这里轮询等它出现
+          if (tile && tile.getBoundingClientRect().width > 0) {
+            lastTry = now;
+            var r = tile.getBoundingClientRect();
+            var cx = Math.round(r.left + r.width / 2);
+            var cy = Math.round(r.top + r.height / 2);
+            var opts = {
+              bubbles: true, cancelable: true, button: 0, view: win,
+              clientX: cx, clientY: cy, screenX: cx, screenY: cy
+            };
+            try {
+              tile.dispatchEvent(new win.MouseEvent('mousedown', opts));
+              tile.dispatchEvent(new win.MouseEvent('mouseup', opts));
+            } catch (e) {
+              // 下一轮再试
+            }
+          }
+        }
+
+        if (Date.now() < deadline) { setTimeout(tick, 500); return; }
+        self.creating = false;
+      })();
+    },
+
+    createNew: function () {
+      state.pid = 0;
+      state.changed = false;
+      $('work-title').value = '';
+      window.location.hash = '';
+      this.currentPid = -1;
+      this.creating = true;
+      this.ensure();
+      this.autoClickNew();
+    },
+
+    /**
+     * 回读 iframe 地址：bundle 在「新建」或「导入 .sjr」成功后会把自身地址
+     * 改写成 editor.html?pmd5=<本地名>&mode=edit，记下它，
+     * 后续在同一会话内重载可以直接用 pmd5，省掉一次导入。
+     */
+    syncLocalName: function () {
+      var href = '';
+      try {
+        href = (this.frame && this.frame.contentWindow && this.frame.contentWindow.location.href) || '';
+      } catch (e) { href = ''; }
+      var m = href.match(/[?&]pmd5=([^&]+)/);
+      if (!m) return '';
+      var name = '';
+      try { name = decodeURIComponent(m[1]); } catch (e) { name = m[1]; }
+      if (name && name !== 'undefined' && name !== this.localName) this.localName = name;
+      return this.localName;
+    },
+
+    save: function (cb) {
+      var self = this;
+      var win = this.frame && this.frame.contentWindow;
+      if (!win || !win.ScratchJr || !win.ScratchJr.getProjectSjr) {
+        toast('ScratchJr 编辑器尚未就绪，请稍候重试');
+        if (cb) cb(false);
+        return;
+      }
+      if (!this.ready) {
+        // 停在大厅时「未就绪」的真正含义是「还没打开任何作品」，直接把该做什么告诉用户
+        toast(this.onLobby()
+          ? '还没有打开作品：请点「新建」开始创作，或点「我的作品」打开已保存的作品'
+          : 'ScratchJr 还在加载作品，请稍候再试');
+        if (cb) cb(false);
+        return;
+      }
+      if (this.saving) { toast('上一次保存还没结束，请稍候再试'); if (cb) cb(false); return; }
+      this.saving = true;
+
+      var finished = false;
+      // getProjectSjr 是异步的：编辑器内部一旦抛异常（最常见的是本地作品行丢失，
+      // zipProject 里 s.thumbnail.md5 会报 TypeError），回调就永远不会触发。
+      // 没有这道超时，点「保存」会一直停在「正在保存…」—— 用户既看不到成功也看不到失败，
+      // 这就是「保存失败」报告里最难解释的一种。这里保证任何情况都会给出结论。
+      var timer = setTimeout(function () {
+        settle('保存超时：编辑器没有返回作品数据。请关闭作品后重新打开，再保存一次。', false);
+      }, 20000);
+
+      function settle(msg, okFlag) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        self.saving = false;
+        if (msg) toast(msg);
+        if (cb) cb(okFlag);
+      }
+
+      try {
+        win.ScratchJr.getProjectSjr(function (data, name) {
+          if (finished) return;
+          if (!data) {
+            settle('作品打包失败：编辑器里没有可保存的作品数据，请重新打开作品后再保存', false);
+            return;
+          }
+          var blob = (data instanceof Blob) ? data : new Blob([data]);
+          blobToBase64(blob, function (base64) {
+            var thumb = '';
+            function done() {
+              if (finished) return;
+              request(Base.url.save, {
+                method: 'POST',
+                body: {
+                  pid: (self.currentPid > 0) ? self.currentPid : 0,
+                  language: 'scratchjr',
+                  title: ($('work-title').value || name || 'ScratchJr作品').replace(/\.sjr$/, ''),
+                  binary: true,
+                  code: base64,
+                  thumb: thumb
+                }
+              }).then(function (res) {
+                if (res && res.ok) {
+                  state.pid = res.pid;
+                  self.currentPid = res.pid;
+                  window.location.hash = '#' + res.pid;
+                  settle('已保存到云端', true);
+                } else {
+                  settle((res && res.error) || '保存失败', false);
+                }
+              }).catch(function (e) { settle('保存失败：' + e.message, false); });
+            }
+            try {
+              win.ScratchJr.getProjectCover(function (r) { thumb = r || ''; done(); });
+              setTimeout(function () { if (!thumb) done(); }, 2000);
+            } catch (e) { done(); }
+          });
+        });
+      } catch (e) {
+        settle('作品打包失败：' + e.message, false);
+      }
+    }
+  };
+
+  // ------------------------------------------------------------------
+  // 我的作品
+  // ------------------------------------------------------------------
+  var Works = {
+    open: function () {
+      $('work-modal').classList.add('open');
+      var list = $('work-list');
+      list.innerHTML = '<div style="color:#888;">加载中…</div>';
+      request(Base.url.projects + '?language=' + encodeURIComponent(LANG))
+        .then(function (res) {
+          if (!res || !res.ok) { list.innerHTML = '<div style="color:#c00;">请先登录后再使用云端作品功能</div>'; return; }
+          if (!res.projects.length) { list.innerHTML = '<div style="color:#888;">暂无作品</div>'; return; }
+          list.innerHTML = '';
+          res.projects.forEach(function (p) {
+            var row = document.createElement('div');
+            row.className = 'ide-work-item';
+
+            var left = document.createElement('div');
+            var title = document.createElement('strong');
+            title.textContent = p.title || '未命名作品';
+            left.appendChild(title);
+            if (p.shared) {
+              var tag = document.createElement('span');
+              tag.className = 'tag';
+              tag.textContent = '已公开';
+              left.appendChild(tag);
+            }
+            var meta = document.createElement('span');
+            meta.className = 'meta';
+            meta.textContent = '#' + p.pid + ' · ' + (p.updateAt ? new Date(p.updateAt).toLocaleString() : '');
+            left.appendChild(meta);
+
+            var right = document.createElement('div');
+
+            var openBtn = document.createElement('button');
+            openBtn.className = 'rounded button small';
+            openBtn.type = 'button';
+            openBtn.textContent = '打开';
+            openBtn.onclick = function () { Works.close(); loadProject(p.pid); };
+            right.appendChild(openBtn);
+
+            var shareBtn = document.createElement('button');
+            shareBtn.className = 'rounded button small';
+            shareBtn.type = 'button';
+            shareBtn.style.marginLeft = '6px';
+            shareBtn.textContent = p.shared ? '取消公开' : '公开';
+            shareBtn.onclick = function () {
+              request(Base.url.share, { method: 'POST', body: { pid: p.pid, shared: p.shared ? 0 : 1 } })
+                .then(function (r) {
+                  if (r && r.ok) { p.shared = r.shared; Works.open(); toast(r.shared ? '已公开到作品展示' : '已取消公开'); }
+                  else { toast('操作失败'); }
+                });
+            };
+            right.appendChild(shareBtn);
+
+            var delBtn = document.createElement('button');
+            delBtn.className = 'rounded button small';
+            delBtn.type = 'button';
+            delBtn.style.marginLeft = '6px';
+            delBtn.textContent = '删除';
+            delBtn.onclick = function () {
+              request(Base.url.del, { method: 'POST', body: { pid: p.pid } }).then(function (r) {
+                if (r && r.ok) { row.parentNode.removeChild(row); } else { toast('删除失败'); }
+              });
+            };
+            right.appendChild(delBtn);
+
+            row.appendChild(left);
+            row.appendChild(right);
+            list.appendChild(row);
+          });
+        })
+        .catch(function (e) { list.innerHTML = '<div style="color:#c00;">加载失败：' + e.message + '</div>'; });
+    },
+
+    close: function () { $('work-modal').classList.remove('open'); },
+
+    newProject: function () {
+      state.pid = 0;
+      state.changed = false;
+      $('work-title').value = '';
+      window.location.hash = '';
+      if (LANG === 'python') { Py.setCode(defaultCode.python); Py.clearOutput(); }
+      else if (LANG === 'cpp') { $('cpp-code').value = defaultCode.cpp; Cpp.clearOutput(); }
+      else if (LANG === 'scratch') { Scratch.currentPid = -1; Scratch.ensure(); }
+      else if (LANG === 'scratchjr') { ScratchJr.createNew(); }
+    }
+  };
+
+  // ------------------------------------------------------------------
+  // 保存 / 载入
+  // ------------------------------------------------------------------
+  function saveProject() {
+    if (!Base.userId) { toast('请先登录后再保存作品'); return; }
+
+    if (LANG === 'scratch') {
+      if (Scratch.syncPid()) toast('作品已保存到云端，编号 #' + state.pid);
+      else toast('请在 Scratch 编辑器中使用「文件 → 保存作品」');
+      return;
+    }
+    if (LANG === 'scratchjr') { ScratchJr.save(); return; }
+
+    var code = (LANG === 'python') ? Py.getCode() : $('cpp-code').value;
+    var title = $('work-title').value || '未命名作品';
+    request(Base.url.save, {
+      method: 'POST',
+      body: { pid: state.pid || 0, language: LANG, title: title, code: code, binary: false }
+    }).then(function (res) {
+      if (res && res.ok) {
+        state.pid = res.pid;
+        state.changed = false;
+        window.location.hash = '#' + res.pid;
+        toast('已保存到云端');
+      } else {
+        toast((res && res.error) || '保存失败');
+      }
+    }).catch(function (e) { toast('保存失败：' + e.message); });
+  }
+
+  function loadProject(pid) {
+    request(Base.url.load + pid).then(function (res) {
+      if (!res || !res.ok) { toast((res && res.error) || '打开失败'); return; }
+      var p = res.project;
+      if (p.language !== LANG) { goLanguage(p.language, p.pid); return; }
+      state.pid = p.pid;
+      state.changed = false;
+      $('work-title').value = p.title || '';
+      window.location.hash = '#' + p.pid;
+
+      if (LANG === 'python') Py.ensure(function () { Py.setCode(p.code || ''); });
+      else if (LANG === 'cpp') $('cpp-code').value = p.code || '';
+      else if (LANG === 'scratch') { Scratch.currentPid = -1; Scratch.ensure(); }
+      else if (LANG === 'scratchjr') { ScratchJr.currentPid = -1; ScratchJr.ensure(); }
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // 工具
+  // ------------------------------------------------------------------
+  function loadScripts(list, cb) {
+    var i = 0;
+    (function next() {
+      if (i >= list.length) { cb(); return; }
+      var src = list[i++];
+      if (document.querySelector('script[data-ide-src="' + src + '"]')) { next(); return; }
+      var s = document.createElement('script');
+      s.src = src;
+      s.setAttribute('data-ide-src', src);
+      s.onload = next;
+      s.onerror = next;
+      document.head.appendChild(s);
+    })();
+  }
+
+  var defaultCode = {
+    python: $('py-code') ? $('py-code').value : '',
+    cpp: $('cpp-code') ? $('cpp-code').value : ''
+  };
+
+  // ------------------------------------------------------------------
+  // ScratchJr 消息通道
+  // ------------------------------------------------------------------
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || d.source !== 'scratchjr') return;
+    if (d.event === 'init') {
+      ScratchJr.ready = false;
+    }
+    if (d.event === 'loaded') {
+      ScratchJr.ready = true;
+      ScratchJr.clearWatchdog();
+      ScratchJr.syncLocalName();
+    }
+    if (d.event === 'save' && d.data) {
+      var title = ($('work-title').value || d.title || 'ScratchJr作品').replace(/\.sjr$/, '');
+      request(Base.url.save, {
+        method: 'POST',
+        body: {
+          pid: (ScratchJr.currentPid > 0) ? ScratchJr.currentPid : 0, language: 'scratchjr', title: title,
+          binary: true, code: d.data, thumb: d.thumb || ''
+        }
+      }).then(function (res) {
+        if (res && res.ok) {
+          state.pid = res.pid;
+          ScratchJr.currentPid = res.pid;
+          $('work-title').value = title;
+          window.location.hash = '#' + res.pid;
+          toast('已保存到云端');
+        } else { toast((res && res.error) || '保存失败'); }
+      });
+    }
+  });
+
+  // ------------------------------------------------------------------
+  // 编辑器字号（代码编辑区右上角的 A- / A+）
+  //   初始值：本机上次调过的优先（localStorage['ide.fontSize']），
+  //          否则取「个人偏好 → 显示偏好 → 代码字号」——
+  //          uifont 插件会在每个页面注入 window.__UIFONT__ = { ui, code }，没装就退回 16。
+  //   生效方式：把字号写进 CSS 变量 --ide-font-size，
+  //          Python 的 CodeMirror 与 C++ 的 textarea 都由模板里的 CSS 跟着这个变量走。
+  // ------------------------------------------------------------------
+  var FontCtl = {
+    KEY: 'ide.fontSize',
+    MIN: 12,
+    MAX: 28,
+    size: 16,
+
+    clamp: function (n) {
+      return Math.min(this.MAX, Math.max(this.MIN, Math.round(Number(n) || 16)));
+    },
+
+    init: function () {
+      var pref = (window.__UIFONT__ && Number(window.__UIFONT__.code)) || 16;
+      var saved = 0;
+      try { saved = parseInt(localStorage.getItem(this.KEY), 10) || 0; } catch (e) { /* ignore */ }
+      this.size = this.clamp(saved || pref);
+      var self = this;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-fontctl]'), function (btn) {
+        btn.addEventListener('click', function () {
+          self.set(self.size + (Number(btn.getAttribute('data-fontctl')) || 0));
+        });
+      });
+      this.apply();
+    },
+
+    set: function (n) {
+      this.size = this.clamp(n);
+      try { localStorage.setItem(this.KEY, String(this.size)); } catch (e) { /* ignore */ }
+      this.apply();
+    },
+
+    apply: function () {
+      var size = this.size;
+      document.documentElement.style.setProperty('--ide-font-size', size + 'px');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-fontctl-val]'), function (el) {
+        el.textContent = String(size);
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-fontctl]'), function (btn) {
+        var d = Number(btn.getAttribute('data-fontctl')) || 0;
+        btn.disabled = (d < 0 && size <= FontCtl.MIN) || (d > 0 && size >= FontCtl.MAX);
+      });
+      // CodeMirror 的行高是按创建时的字号算的，改字号后要让重新量一次
+      if (window.Py && window.Py.editor) {
+        try { window.Py.editor.refresh(); } catch (e) { /* ignore */ }
+      }
+    },
+  };
+
+  // ------------------------------------------------------------------
+  // 初始化
+  // ------------------------------------------------------------------
+  document.addEventListener('DOMContentLoaded', function () {
+    FontCtl.init();
+
+    var hash = (window.location.hash || '').match(/#(\d+)/);
+    var pidFromHash = hash ? Number(hash[1]) : 0;
+
+    if ($('btn-run')) {
+      $('btn-run').addEventListener('click', function () {
+        if (LANG === 'python') Py.run();
+        else if (LANG === 'cpp') Cpp.run();
+      });
+    }
+
+    // Ctrl / Cmd + Enter 直接在编辑器或输入框里运行
+    document.addEventListener('keydown', function (e) {
+      if (!(e.ctrlKey || e.metaKey) || e.key !== 'Enter') return;
+      var t = e.target;
+      if (!t || (t.tagName !== 'TEXTAREA' && t.tagName !== 'INPUT')) return;
+      if (LANG === 'python') { e.preventDefault(); Py.run(); }
+      else if (LANG === 'cpp') { e.preventDefault(); Cpp.run(); }
+    });
+    $('btn-save').addEventListener('click', saveProject);
+    $('btn-new').addEventListener('click', function () {
+      if (state.changed && !window.confirm('当前作品尚未保存，确定新建？')) return;
+      Works.newProject();
+    });
+    $('btn-my').addEventListener('click', Works.open);
+    $('work-title').addEventListener('input', function () { state.changed = true; });
+
+    // 示例下拉：直接载入对应代码
+    var exSel = $('pg-example');
+    if (exSel) {
+      exSel.addEventListener('change', function () {
+        if (!exSel.value) return;
+        var idx = Number(exSel.value);
+        exSel.value = '';
+        var item = Base.examples && Base.examples[idx];
+        if (!item) return;
+        if (state.changed && !window.confirm('当前作品尚未保存，确定载入示例？')) return;
+        if (LANG === 'python') {
+          Py.ensure(function () { Py.setCode(item.code || ''); });
+          if ($('py-output')) $('py-output').value = '';
+        } else if (LANG === 'cpp') {
+          $('cpp-code').value = item.code || '';
+          if ($('cpp-output')) $('cpp-output').value = '';
+        }
+        $('work-title').value = item.title || '';
+        state.changed = true;
+        toast('已载入示例：' + (item.title || ''));
+      });
+    }
+
+    if (LANG === 'scratch') {
+      Scratch.frame = $('scratch-frame');
+      setInterval(function () { Scratch.syncPid(); }, 1500);
+    }
+
+    if (LANG === 'scratchjr') {
+      ScratchJr.frame = $('scratchjr-frame');
+      // 大厅页（home.html）不注入 JrConfig，不会回传就绪消息；
+      // 这里用 load 事件回读 iframe 地址，取出内部生成的本地作品名（pmd5）。
+      ScratchJr.frame.addEventListener('load', function () {
+        ScratchJr.syncLocalName();
+      });
+    }
+
+    if (pidFromHash) { loadProject(pidFromHash); return; }
+
+    // 从「示例作品」页带过来的代码
+    var pendingWork = null;
+    try {
+      var rawWork = localStorage.getItem('ide.pendingWork');
+      if (rawWork) { pendingWork = JSON.parse(rawWork); localStorage.removeItem('ide.pendingWork'); }
+    } catch (e) { /* ignore */ }
+
+    if (pendingWork && pendingWork.language) {
+      if (pendingWork.language !== LANG) { goLanguage(pendingWork.language); return; }
+      $('work-title').value = pendingWork.title || '';
+      if (LANG === 'python') Py.ensure(function () { Py.setCode(pendingWork.code || ''); });
+      else if (LANG === 'cpp') $('cpp-code').value = pendingWork.code || '';
+      return;
+    }
+
+    if (LANG === 'python') Py.ensure(function () { });
+    if (LANG === 'scratch') Scratch.ensure();
+    if (LANG === 'scratchjr') ScratchJr.ensure();
+  });
+
+  window.Py = Py;
+  window.Cpp = Cpp;
+  window.Works = Works;
+  window.FontCtl = FontCtl;
+  window.Scratch = Scratch;
+  window.ScratchJr = ScratchJr;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{#
+  首页「在线编程」模块
+  在 控制面板 → 系统设置 → hydrooj.homepage 中以 `ide: true` 启用。
+  参考 ScratchLite 首页：语言入口 + 创意作品展示。
+#}
+<div class="section ide-hp">
+  <div class="section__header">
+    <h1 class="section__title">{{ _('在线编程') }}</h1>
+    <div class="section__tools">
+      <a href="{{ url('ide_examples') }}" class="rounded button small">{{ _('示例作品') }}</a>
+      <a href="{{ url('ide') }}" class="rounded button small primary">{{ _('进入创作中心') }}</a>
+    </div>
+  </div>
+  <div class="section__body">
+    <div class="ide-hp__entries">
+      <a class="ide-hp__entry" href="{{ url('ide_language', language='python') }}">
+        <img src="/covers/python.jpg" alt="Python" loading="lazy">
+        <div class="ide-hp__entry-body">
+          <div class="ide-hp__entry-name">Python</div>
+          <div class="ide-hp__entry-desc">turtle 绘图 · 浏览器内运行</div>
+        </div>
+      </a>
+      <a class="ide-hp__entry" href="{{ url('ide_language', language='cpp') }}">
+        <img src="/covers/cpp.jpg" alt="C++" loading="lazy">
+        <div class="ide-hp__entry-body">
+          <div class="ide-hp__entry-name">C++</div>
+          <div class="ide-hp__entry-desc">算法练习 · 服务端编译</div>
+        </div>
+      </a>
+      <a class="ide-hp__entry" href="{{ url('ide_language', language='scratch') }}">
+        <img src="/covers/scratch.jpg" alt="Scratch" loading="lazy">
+        <div class="ide-hp__entry-body">
+          <div class="ide-hp__entry-name">Scratch</div>
+          <div class="ide-hp__entry-desc">拖拽积木 · 创作互动故事</div>
+        </div>
+      </a>
+      <a class="ide-hp__entry" href="{{ url('ide_language', language='scratchjr') }}">
+        <img src="/covers/scratchjr.jpg" alt="ScratchJr" loading="lazy">
+        <div class="ide-hp__entry-body">
+          <div class="ide-hp__entry-name">ScratchJr</div>
+          <div class="ide-hp__entry-desc">低龄入门 · 简单积木</div>
+        </div>
+      </a>
+    </div>
+
+    {% include "partials/ide_showcase.html" %}
+  </div>
+</div>
+
+<style>
+  .ide-hp .section__body { padding: 16px 18px 20px; }
+  .ide-hp__entries { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+                     gap: 12px; margin-bottom: 20px; }
+  .ide-hp__entry { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid #eceef2;
+                   border-radius: 10px; background: #fff; text-decoration: none; color: inherit;
+                   transition: box-shadow .18s, transform .18s; }
+  .ide-hp__entry:hover { box-shadow: 0 6px 16px rgba(31, 45, 92, .13); transform: translateY(-2px); }
+  .ide-hp__entry img { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; flex: 0 0 auto; }
+  .ide-hp__entry-body { min-width: 0; }
+  .ide-hp__entry-name { font-size: 14.5px; font-weight: 700; color: #1f2d3d; }
+  .ide-hp__entry-desc { margin-top: 2px; font-size: 11.5px; color: #98a2b3; line-height: 1.5; }
+</style>

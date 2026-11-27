@@ -1,0 +1,70 @@
+{% extends "layout/basic.html" %}
+
+{% block content %}
+<div class="row">
+  <div class="medium-12 columns">
+    <div class="section">
+      <div class="section__header">
+        <h1 class="section__title">{{ _('在线编程') }}</h1>
+        <div class="section__tools">
+          {% if handler.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM) %}
+          <a href="{{ url('ide_admin') }}" class="rounded button">
+            <span class="icon icon-edit"></span> {{ _('作品与素材管理') }}
+          </a>
+          {% endif %}
+          <a href="{{ url('ide_examples') }}" class="rounded button">
+            <span class="icon icon-star"></span> {{ _('示例作品') }}
+          </a>
+        </div>
+      </div>
+
+      <div class="section__body" style="padding:18px;">
+        <p class="ide-home__lead">
+          {{ _('选择一门语言进入对应的创作页面，作品会保存到本站服务器，登录后随时可以打开继续编辑。') }}
+        </p>
+
+        <div class="ide-home__cards">
+          {% for lang in languages %}
+          <a class="ide-home__card" style="--lang-accent: {{ lang.color }};"
+             href="{{ url('ide_language', language=lang.language) }}">
+            <span class="ide-home__accent"></span>
+            <div class="ide-home__cover">
+              <img src="{{ lang.cover }}" alt="{{ lang.label }}" loading="lazy">
+            </div>
+            <div class="ide-home__body">
+              <div class="ide-home__name">{{ lang.label }}</div>
+              <div class="ide-home__desc">{{ lang.tagline }}</div>
+              <span class="ide-home__go">{{ _('开始创作') }} →</span>
+            </div>
+          </a>
+          {% endfor %}
+        </div>
+
+        {% include "partials/ide_showcase.html" %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .ide-home__lead { margin: 0 0 16px; color: #475467; font-size: 14px; line-height: 1.7; }
+  /* 同排卡片等高：height:100% + 栅格 stretch，正文区 flex 撑开，底部「开始创作」自然对齐 */
+  .ide-home__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px;
+                     align-items: stretch; }
+  .ide-home__card { position: relative; display: flex; flex-direction: column; height: 100%;
+                    border: 1px solid #eceef2; border-radius: 12px;
+                    overflow: hidden; background: #fff; text-decoration: none; color: inherit;
+                    transition: box-shadow .18s, transform .18s, border-color .18s; }
+  .ide-home__card:hover { box-shadow: 0 8px 22px rgba(31, 45, 92, .14); transform: translateY(-3px);
+                          border-color: #d7dcf5; }
+  /* 顶部一条语言识别色：四张卡片一眼分得清（Python 蓝 / C++ 青 / Scratch 橙 / ScratchJr 紫） */
+  .ide-home__accent { position: absolute; left: 0; top: 0; width: 100%; height: 3px; z-index: 1;
+                      background: var(--lang-accent, #3d5afe); }
+  .ide-home__cover { width: 100%; padding-top: 56%; position: relative; background: #f3f5f9; overflow: hidden; }
+  .ide-home__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ide-home__body { padding: 12px 14px 14px; display: flex; flex-direction: column; flex: 1 1 auto; }
+  .ide-home__name { font-size: 16px; font-weight: 700; color: #1f2d3d; }
+  .ide-home__desc { margin-top: 5px; font-size: 12.5px; color: #7b8794; line-height: 1.55; flex: 1 1 auto; }
+  .ide-home__go { margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--lang-accent, #3d5afe); }
+</style>
+{% endblock %}

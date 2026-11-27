@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="48" viewBox="0 0 180 48">
+  <rect x="0" y="4" width="40" height="40" rx="10" fill="#FF8C1A"/>
+  <circle cx="14" cy="20" r="4" fill="#fff"/>
+  <circle cx="26" cy="20" r="4" fill="#fff"/>
+  <circle cx="14" cy="20" r="1.8" fill="#4D4D4D"/>
+  <circle cx="26" cy="20" r="1.8" fill="#4D4D4D"/>
+  <path d="M13 30c4 4 10 4 14 0" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M4 6 L4 0 L10 6 Z" fill="#FF8C1A"/>
+  <path d="M36 6 L36 0 L30 6 Z" fill="#FF8C1A"/>
+  <text x="50" y="32" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">Scratch</text>
+</svg>

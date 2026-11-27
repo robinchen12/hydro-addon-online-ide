@@ -1,0 +1,210 @@
+{#
+  作品展示公共块
+  被 templates/ide_home.html 与 templates/partials/homepage/ide.html 复用。
+  可选变量 showcaseLangs：语言标签列表，缺省用内置的四种语言。
+#}
+{% set showcaseLangs = showcaseLangs | default([
+  {'language': 'python', 'label': 'Python'},
+  {'language': 'cpp', 'label': 'C++'},
+  {'language': 'scratch', 'label': 'Scratch'},
+  {'language': 'scratchjr', 'label': 'ScratchJr'}
+]) %}
+
+<div class="ide-sc" id="ide-sc"
+     data-url="{{ url('ide_showcase') }}"
+     data-open="{{ url('ide_language', language='python') }}"
+     data-thumb="{{ url('ide_project_thumb', pid=999999) }}"
+     data-langs="{{ showcaseLangs | dump | safe }}">
+  <div class="ide-sc__head">
+    <h2 class="ide-sc__title">{{ _('创意作品') }}</h2>
+    <div class="ide-sc__tools">
+      <div class="ide-sc__tabs" id="ide-sc-tabs"></div>
+      <div class="ide-sc__search">
+        <input type="text" id="ide-sc-q" class="ide-sc__input" maxlength="50" placeholder="{{ _('搜索作品名称') }}">
+        <button type="button" class="ide-sc__btn" id="ide-sc-go">{{ _('搜索') }}</button>
+      </div>
+    </div>
+  </div>
+  <div class="ide-sc__grid" id="ide-sc-grid">
+    <div class="ide-sc__empty">{{ _('正在加载作品…') }}</div>
+  </div>
+  <div class="ide-sc__pager" id="ide-sc-pager"></div>
+</div>
+
+<style>
+  .ide-sc { margin-top: 22px; }
+  /* 标题行做成一条与下方栅格同宽的工具条：标题在左、筛选与搜索靠右，
+     两者都贴着栅格左右边缘，不会再出现「工具条飘在中间、跟卡片对不齐」 */
+  .ide-sc__head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+                  margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #eceef2; }
+  .ide-sc__title { margin: 0; font-size: 17px; font-weight: 700; color: #1f2d3d; }
+  /* flex:1 1 auto + justify-content:flex-end：这一块会吃掉标题行的剩余宽度、
+     内容靠右站；窄到放不下时整块换到第二行，也不会把搜索框挤出容器 */
+  .ide-sc__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+                   gap: 10px; margin-left: auto; flex: 1 1 auto; min-width: 0; }
+  .ide-sc__tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ide-sc__tab { border: 1px solid #dcdfe6; background: #fff; color: #4a5568; border-radius: 999px;
+                 padding: 5px 14px; font-size: 13px; line-height: 1.2; cursor: pointer; transition: all .15s; }
+  .ide-sc__tab:hover { border-color: #9aa7ff; color: #3d5afe; }
+  .ide-sc__tab.is-on { background: #3d5afe; border-color: #3d5afe; color: #fff; }
+  .ide-sc__search { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; }
+  /* 宽度弹性：宽屏 180px、窄屏能缩到 110px，不会再顶出容器 */
+  .ide-sc__input { height: 32px; flex: 1 1 120px; min-width: 110px; max-width: 180px; padding: 0 10px;
+                   border: 1px solid #dcdfe6; border-radius: 8px;
+                   font-size: 13px; outline: none; box-sizing: border-box; }
+  .ide-sc__input:focus { border-color: #3d5afe; }
+  .ide-sc__btn { height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: #3d5afe; color: #fff;
+                 font-size: 13px; cursor: pointer; }
+  .ide-sc__btn:hover { background: #2f4ce0; }
+  /* 卡片：同排等高（height:100%），作者/浏览那行用 margin-top:auto 钉在底部，
+     这样「有缩略图 / 没缩略图 / 标题长短不一」的卡片看起来也是一溜齐的 */
+  .ide-sc__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px;
+                  align-items: stretch; }
+  .ide-sc__card { display: flex; flex-direction: column; height: 100%;
+                  border: 1px solid #eceef2; border-radius: 12px;
+                  overflow: hidden; background: #fff; text-decoration: none; color: inherit;
+                  transition: box-shadow .18s, transform .18s, border-color .18s; }
+  .ide-sc__card:hover { box-shadow: 0 8px 22px rgba(31, 45, 92, .12); transform: translateY(-2px);
+                        border-color: #d7dcf5; }
+  .ide-sc__cover { position: relative; width: 100%; padding-top: 66%; background: #f3f5f9; overflow: hidden;
+                   flex: 0 0 auto; }
+  .ide-sc__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* 缩略图取不到时露出的兜底：语言名大字打底，不会是一块空白 */
+  .ide-sc__ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+                color: #b6bcc6; font-size: 22px; font-weight: 800; letter-spacing: .04em; }
+  .ide-sc__badge { position: absolute; left: 8px; top: 8px; padding: 2px 9px; border-radius: 999px;
+                   background: rgba(20, 26, 48, .62); color: #fff; font-size: 11px; line-height: 1.6; }
+  .ide-sc__body { padding: 10px 12px 12px; display: flex; flex-direction: column; flex: 1 1 auto; }
+  .ide-sc__name { font-size: 13.5px; font-weight: 600; color: #1f2d3d; white-space: nowrap; overflow: hidden;
+                  text-overflow: ellipsis; }
+  .ide-sc__meta { margin-top: auto; padding-top: 6px; font-size: 11.5px; color: #98a2b3;
+                  display: flex; justify-content: space-between; gap: 8px; }
+  .ide-sc__meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ide-sc__empty { grid-column: 1 / -1; padding: 40px 12px; text-align: center; color: #98a2b3; font-size: 13.5px;
+                   background: #fafbfd; border: 1px dashed #e4e7ee; border-radius: 12px; }
+  .ide-sc__empty strong { display: block; margin-bottom: 6px; color: #667085; font-size: 15px; }
+  .ide-sc__pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; }
+  .ide-sc__pager button { height: 30px; padding: 0 14px; border: 1px solid #dcdfe6; background: #fff; color: #4a5568;
+                          border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .ide-sc__pager button:disabled { opacity: .45; cursor: not-allowed; }
+  .ide-sc__pager .pg-info { font-size: 12.5px; color: #98a2b3; }
+</style>
+
+<script>
+(function () {
+  var root = document.getElementById('ide-sc');
+  if (!root || root.getAttribute('data-ready')) return;
+  root.setAttribute('data-ready', '1');
+
+  var API = root.getAttribute('data-url');
+  var OPEN_BASE = root.getAttribute('data-open');
+  var THUMB_BASE = root.getAttribute('data-thumb');
+  var LANGS = [];
+  try { LANGS = JSON.parse(root.getAttribute('data-langs')) || []; } catch (e) { LANGS = []; }
+
+  var grid = document.getElementById('ide-sc-grid');
+  var tabsBox = document.getElementById('ide-sc-tabs');
+  var pagerBox = document.getElementById('ide-sc-pager');
+  var input = document.getElementById('ide-sc-q');
+
+  var state = { language: '', q: '', page: 1, limit: 8, total: 0 };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function openUrl(lang) { return OPEN_BASE.replace(/python$/, lang); }
+  function thumbUrl(pid) { return THUMB_BASE.replace('999999', String(pid)); }
+
+  function renderTabs() {
+    var html = '<button type="button" class="ide-sc__tab' + (state.language ? '' : ' is-on') + '" data-lang="">全部</button>';
+    for (var i = 0; i < LANGS.length; i++) {
+      var l = LANGS[i];
+      html += '<button type="button" class="ide-sc__tab' + (state.language === l.language ? ' is-on' : '')
+        + '" data-lang="' + esc(l.language) + '">' + esc(l.label) + '</button>';
+    }
+    tabsBox.innerHTML = html;
+  }
+
+  function renderPager() {
+    var pages = Math.max(1, Math.ceil(state.total / state.limit));
+    if (state.total <= state.limit) { pagerBox.innerHTML = ''; return; }
+    pagerBox.innerHTML = '<button type="button" id="ide-sc-prev"' + (state.page <= 1 ? ' disabled' : '')
+      + '>上一页</button><span class="pg-info">第 ' + state.page + ' / ' + pages + ' 页 · 共 '
+      + state.total + ' 个作品</span><button type="button" id="ide-sc-next"'
+      + (state.page >= pages ? ' disabled' : '') + '>下一页</button>';
+    var prev = document.getElementById('ide-sc-prev');
+    var next = document.getElementById('ide-sc-next');
+    if (prev) prev.onclick = function () { if (state.page > 1) { state.page--; load(); } };
+    if (next) next.onclick = function () { if (state.page < pages) { state.page++; load(); } };
+  }
+
+  function render(items) {
+    if (!items.length) {
+      grid.innerHTML = '<div class="ide-sc__empty"><strong>还没有公开的作品</strong>'
+        + '在自己的作品页点右上角「分享」把它公开，就会出现在这里</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var src = it.hasThumb ? thumbUrl(it.pid) : it.cover;
+      html += '<a class="ide-sc__card" href="' + esc(openUrl(it.language)) + '#' + it.pid + '">'
+        + '<div class="ide-sc__cover">'
+        // 缩略图没加载出来时，底下这层语言名兜底，不至于是一块空白
+        + '<div class="ide-sc__ph">' + esc(it.languageLabel) + '</div>'
+        + (src ? '<img loading="lazy" src="' + esc(src) + '" alt="' + esc(it.title)
+          + '" onerror="this.style.display=\'none\'">' : '')
+        + '<span class="ide-sc__badge">' + esc(it.languageLabel) + '</span>'
+        + '</div><div class="ide-sc__body">'
+        + '<div class="ide-sc__name">' + esc(it.title) + '</div>'
+        + '<div class="ide-sc__meta"><span>' + esc(it.ownerName) + '</span><span>' + (it.views || 0) + ' 次浏览</span></div>'
+        + '</div></a>';
+    }
+    grid.innerHTML = html;
+  }
+
+  function load() {
+    grid.innerHTML = '<div class="ide-sc__empty">加载中…</div>';
+    var url = API + '?page=' + state.page + '&limit=' + state.limit
+      + '&language=' + encodeURIComponent(state.language)
+      + '&q=' + encodeURIComponent(state.q);
+    fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !res.ok) { grid.innerHTML = '<div class="ide-sc__empty">作品加载失败</div>'; return; }
+        state.total = res.total || 0;
+        render(res.items || []);
+        renderPager();
+      })
+      .catch(function () { grid.innerHTML = '<div class="ide-sc__empty">作品加载失败</div>'; });
+  }
+
+  tabsBox.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || !t.classList.contains('ide-sc__tab')) return;
+    state.language = t.getAttribute('data-lang') || '';
+    state.page = 1;
+    renderTabs();
+    load();
+  });
+
+  document.getElementById('ide-sc-go').addEventListener('click', function () {
+    state.q = (input.value || '').trim();
+    state.page = 1;
+    load();
+  });
+  input.addEventListener('keydown', function (e) {
+    if (e.keyCode === 13) {
+      state.q = (this.value || '').trim();
+      state.page = 1;
+      load();
+    }
+  });
+
+  renderTabs();
+  load();
+})();
+</script>

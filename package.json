@@ -1,0 +1,7 @@
+{
+  "name": "online-ide",
+  "version": "2.4.10",
+  "description": "在线编程插件 —— 支持 Python（浏览器运行 + turtle/tkinter/pygame 图形弹窗）、C++、Scratch、ScratchJr 四种语言，作品统一保存到服务器",
+  "main": "index.ts",
+  "keywords": ["hydrooj", "ide", "online", "python", "cpp", "scratch", "scratchjr"]
+}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="cache-control" content="no-cache">
+<meta charset="utf-8">
+
+<head>
+<title>Junior</title>
+
+<script language="javascript">
+    window.scratchJrPage = 'gettingStarted';
+    // app.bundle.js 的 Database.init() 会执行 `fcn && fcn()`，
+    // 该全局回调原本由 ScratchJr 原生宿主注入，Web 端需自行兜底，否则抛 ReferenceError。
+    window.fcn = window.fcn || function () {};
+    // 非 iOS 环境下 gettingStartedMain 会调用原生注入的 AndroidInterface 取视频路径，
+    // Web 端没有该对象，这里兜底指向随包内置的介绍视频，避免 ReferenceError 导致白屏。
+    window.AndroidInterface = window.AndroidInterface || {
+        scratchjr_getgettingstartedvideopath: function () { return 'assets/lobby/intro.mp4'; }
+    };
+</script>
+<script type="text/javascript" src="app.bundle.js?v=online-ide-2.4.10"></script>
+
+</head>
+<body>
+<div class="tutorial" id="tutorialmode">
+  <div class="closehelp" id="closeHelp"></div>
+  <div class="introvideocontainer">
+      <video class="introvideo" id="myVideo" controls></video>
+  </div>
+</div>
+</body>
+</html>

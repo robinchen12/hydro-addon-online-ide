@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python · {{ _('在线编程') }}</title>
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; }
+  * { box-sizing: border-box; }
+
+  /* 配色 / 字号 / 控件样式与 C++、Scratch 页保持一致，跟随站点全局主题 */
+  .ide-page {
+    --ide-bg: #fff;
+    --ide-panel: #f7f8fa;
+    --ide-panel-2: #eef1f5;
+    --ide-line: #dfe3e8;
+    --ide-text: #2f3640;
+    --ide-muted: #7a8494;
+    --ide-accent: #00bfa5;
+    --ide-strong: #0f172a;
+    --ide-btn-bg: #fff;
+    --ide-btn-line: #cfd6df;
+    --ide-btn-text: #334155;
+    --ide-code-bg: #fff;
+    --ide-code: #1f2937;
+    --ide-placeholder: #9aa4b2;
+    display: flex; flex-direction: column; height: 100%;
+    background: var(--ide-bg); color: var(--ide-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  html.theme--dark .ide-page {
+    --ide-bg: #0b1220;
+    --ide-panel: #0f172a;
+    --ide-panel-2: #111c2e;
+    --ide-line: #1e293b;
+    --ide-text: #cbd5e1;
+    --ide-muted: #94a3b8;
+    --ide-strong: #f8fafc;
+    --ide-btn-bg: #16233a;
+    --ide-btn-line: #334155;
+    --ide-btn-text: #e2e8f0;
+    --ide-code-bg: #0d1728;
+    --ide-code: #d4d4d4;
+    --ide-placeholder: #64748b;
+  }
+
+  /* 顶栏（和各语言页面同一套）：单行，放不下时整体换行 */
+  .pg-top { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px;
+    flex: 0 0 auto; flex-wrap: wrap;
+    background: var(--ide-bg); border-bottom: 1px solid var(--ide-line); }
+  .pg-top__brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .pg-top__name { font-size: 16px; font-weight: 700; color: var(--ide-strong); white-space: nowrap; }
+  .pg-top__tag { font-size: 12px; color: var(--ide-muted); white-space: nowrap; }
+  .pg-top__tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+    flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
+  .pg-top__right { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+
+  .pg-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px;
+    border: 1px solid var(--ide-btn-line); border-radius: 6px; background: var(--ide-btn-bg);
+    color: var(--ide-text); font-size: 13px; line-height: 1; cursor: pointer;
+    text-decoration: none; white-space: nowrap; }
+  .pg-btn:hover { border-color: #c2ccd8; background: var(--ide-panel-2); }
+  .pg-btn--primary { background: var(--ide-accent); border-color: var(--ide-accent); color: #fff; font-weight: 600; }
+  .pg-btn--primary:hover { background: #00a892; border-color: #00a892; color: #fff; }
+
+  .pg-input { height: 30px; width: 160px; padding: 0 10px; border: 1px solid var(--ide-line);
+    border-radius: 6px; background: var(--ide-bg); color: var(--ide-text); font-size: 13px; outline: none; }
+  .pg-input::placeholder { color: var(--ide-placeholder); }
+  .pg-input:focus { border-color: var(--ide-accent); }
+  .pg-select { height: 30px; width: 200px; max-width: 200px; padding: 0 6px; border: 1px solid var(--ide-line);
+    border-radius: 6px; background: var(--ide-bg); color: var(--ide-text); font-size: 12px; }
+
+  .pg-back { display: inline-flex; align-items: center; flex: 0 0 auto; height: 32px; padding: 0 14px;
+    border: 1.5px solid var(--ide-accent); border-radius: 6px; background: var(--ide-bg);
+    color: var(--ide-accent); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .pg-back:hover { background: var(--ide-accent); color: #fff; }
+
+  /* 顶栏里的语言切换 */
+  .pg-langtabs { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; padding: 3px;
+    border: 1px solid var(--ide-line); border-radius: 999px; background: var(--ide-panel-2); }
+  .pg-langtab { padding: 3px 11px; border: 1px solid transparent; border-radius: 999px;
+    background: transparent; color: var(--ide-muted); font-size: 12px; line-height: 18px;
+    text-decoration: none; white-space: nowrap; }
+  .pg-langtab:hover { color: var(--ide-strong); }
+  .pg-langtab.is-on { background: var(--ide-accent); border-color: var(--ide-accent); color: #fff; font-weight: 600; }
+
+  .pg-banner { padding: 7px 16px; background: #fff7e6; border-bottom: 1px solid #ffd591;
+    color: #ad6800; font-size: 12.5px; }
+  html.theme--dark .pg-banner { background: #3a2a10; border-bottom-color: #5c4315; color: #f0c674; }
+
+  /* 主体：左侧文件/素材栏 + 代码编辑卡片 */
+  .pg-main { display: flex; gap: 12px; flex: 1 1 auto; min-height: 0; padding: 12px; position: relative; }
+
+  .pg-side { flex: 0 0 252px; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    border: 1px solid var(--ide-line); border-radius: 8px; background: var(--ide-panel); overflow: hidden; }
+  .pg-side.is-collapsed { flex-basis: 0; width: 0; border: 0; }
+  .pg-side__head { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 6px 8px;
+    background: var(--ide-panel-2); border-bottom: 1px solid var(--ide-line); }
+  .pg-tabs { display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; }
+  .pg-tab { height: 26px; padding: 0 10px; border: 1px solid var(--ide-btn-line); border-radius: 5px;
+    background: var(--ide-btn-bg); color: var(--ide-muted); font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .pg-tab.is-on { background: var(--ide-accent); border-color: var(--ide-accent); color: #fff; font-weight: 600; }
+  .pg-side__close { flex: 0 0 auto; width: 22px; height: 22px; border: 0; background: transparent;
+    color: var(--ide-muted); font-size: 15px; line-height: 1; cursor: pointer; }
+  .pg-side__close:hover { color: var(--ide-strong); }
+  .pg-side__panel { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px; }
+  .pg-side__tip { padding: 8px 4px 2px; font-size: 11px; line-height: 1.5; color: var(--ide-muted); }
+
+  /* 文件列表 */
+  .pg-filelist { display: flex; flex-direction: column; gap: 2px; }
+  .pg-file { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 6px; }
+  .pg-file:hover { background: var(--ide-panel-2); }
+  .pg-file.is-on { background: var(--ide-panel-2); box-shadow: inset 2px 0 0 var(--ide-accent); }
+  .pg-file__icon { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 4px; display: flex;
+    align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #fff; background: #64748b; }
+  .pg-file__icon--py { background: #3d7ebd; }
+  .pg-file__icon--auto { background: #94a3b8; }
+  .pg-file__icon--image { background: #0ea5e9; }
+  .pg-file__icon--sound { background: #8b5cf6; }
+  .pg-file__icon--font { background: #f59e0b; }
+  .pg-file__icon--data { background: #64748b; }
+  .pg-file__meta { display: flex; flex-direction: column; min-width: 0; }
+  .pg-file__name { font-size: 12px; color: var(--ide-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pg-file__sub { font-size: 10px; color: var(--ide-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pg-file__tag { flex: 0 0 auto; margin-left: auto; padding: 0 4px; border: 1px solid var(--ide-accent);
+    border-radius: 4px; color: var(--ide-accent); font-size: 10px; line-height: 15px; }
+
+  /* 代码编辑卡片 */
+  .pg-col { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0;
+    border: 1px solid var(--ide-line); border-radius: 8px; background: var(--ide-panel); overflow: hidden; }
+  .ide-col-head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; padding: 8px 12px;
+    background: var(--ide-panel-2); border-bottom: 1px solid var(--ide-line);
+    font-size: 13px; color: var(--ide-text); }
+  .ide-col-head__btn { flex: 0 0 auto; width: 24px; height: 24px; padding: 0; border: 0; background: transparent;
+    color: var(--ide-muted); font-size: 15px; line-height: 1; cursor: pointer; }
+  .ide-col-head__btn:hover { color: var(--ide-strong); }
+  .ide-head-right { margin-left: auto; font-size: 12px; color: var(--ide-muted); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+
+  .pg-editor { flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--ide-code-bg); }
+  .pg-editor textarea { width: 100%; height: 100%; border: 0; padding: 12px; resize: none; outline: none;
+    font-family: Consolas, 'Courier New', monospace; font-size: var(--ide-font-size, 16px); line-height: 1.5;
+    background: var(--ide-code-bg); color: var(--ide-code); tab-size: 4; }
+  .pg-editor .CodeMirror { height: 100%; background: var(--ide-code-bg); color: var(--ide-code); }
+  .pg-editor .CodeMirror,
+  .pg-editor .CodeMirror-lines,
+  .pg-editor .CodeMirror pre,
+  .pg-editor .CodeMirror pre.CodeMirror-line,
+  .pg-editor .CodeMirror pre.CodeMirror-line-like {
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: var(--ide-font-size, 16px) !important;
+    line-height: 1.5;
+  }
+  .pg-editor .CodeMirror-gutters { border-right: 1px solid var(--ide-line); background: var(--ide-panel); }
+  .pg-editor .CodeMirror-activeline-background { background: var(--ide-panel-2); }
+  .pg-editor-hint { flex: 0 0 auto; padding: 6px 12px; border-top: 1px solid var(--ide-line);
+    background: var(--ide-panel-2); color: var(--ide-muted); font-size: 12.5px; line-height: 1.7; }
+  .pg-editor-hint code { background: var(--ide-bg); border: 1px solid var(--ide-line); border-radius: 3px;
+    padding: 0 4px; font-size: 11.5px; color: var(--ide-text); }
+
+  /* 素材工具条 / 面包屑 / 目录列表 */
+  .pg-assets-toolbar { display: flex; gap: 6px; margin-bottom: 8px; }
+  .pg-tool { position: relative; overflow: hidden; flex: 1 1 auto; height: 28px; padding: 0 8px;
+    border: 1px solid var(--ide-btn-line); border-radius: 5px; background: var(--ide-btn-bg);
+    color: var(--ide-text); font-size: 12px; line-height: 26px; text-align: center; cursor: pointer; white-space: nowrap; }
+  .pg-tool:hover { border-color: var(--ide-accent); color: var(--ide-accent); }
+  .pg-tool--upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .pg-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px;
+    font-size: 11px; color: var(--ide-muted); }
+  .pg-breadcrumb a { color: var(--ide-accent); text-decoration: none; cursor: pointer; }
+  .pg-breadcrumb a:hover { text-decoration: underline; }
+  .pg-dirlist { display: flex; flex-direction: column; gap: 2px; }
+  .pg-dirlist__empty { padding: 8px 2px; color: var(--ide-muted); font-size: 11px; line-height: 1.5; }
+  .pg-dir { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 6px; cursor: pointer; }
+  .pg-dir:hover { background: var(--ide-panel-2); }
+  .pg-dir__icon { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 4px; display: flex;
+    align-items: center; justify-content: center; background: var(--ide-panel-2); color: var(--ide-accent);
+    font-size: 9px; font-weight: 700; }
+  .pg-dir__name { flex: 1 1 auto; min-width: 0; font-size: 12px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .pg-dir__del, .pg-asset__del { flex: 0 0 auto; padding: 0 4px; border: 0; background: transparent;
+    color: var(--ide-muted); font-size: 15px; line-height: 1; cursor: pointer; }
+  .pg-dir__del:hover, .pg-asset__del:hover { color: #ef4444; }
+
+  /* 公共素材库 */
+  .pg-lib-tip { margin-bottom: 8px; font-size: 11px; line-height: 1.5; color: var(--ide-muted); }
+  .pg-liblist { display: flex; flex-direction: column; gap: 4px; }
+  .pg-lib-item { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px solid var(--ide-line);
+    border-radius: 6px; background: var(--ide-bg); }
+  .pg-lib-item__meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .pg-lib-item__name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pg-lib-item__sub { font-size: 10px; color: var(--ide-muted); }
+  .pg-lib-add { flex: 0 0 auto; height: 24px; padding: 0 8px; border: 1px solid var(--ide-accent);
+    border-radius: 4px; background: var(--ide-bg); color: var(--ide-accent); font-size: 11px; cursor: pointer; }
+  .pg-lib-add:hover { background: var(--ide-accent); color: #fff; }
+  .pg-lib-add:disabled { opacity: .5; cursor: default; }
+
+  /* A- / A+ 字号 */
+  .ide-fontctl { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
+  .ide-fontctl__btn { padding: 1px 8px; border: 1px solid var(--ide-btn-line); background: var(--ide-btn-bg);
+    color: var(--ide-btn-text); border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1.7;
+    font-family: inherit; }
+  .ide-fontctl__btn:hover { border-color: var(--ide-accent); color: var(--ide-strong); }
+  .ide-fontctl__btn:disabled { opacity: .4; cursor: default; border-color: var(--ide-line); color: var(--ide-muted); }
+  .ide-fontctl__val { min-width: 28px; text-align: center; font-size: 12px; color: var(--ide-muted);
+    font-variant-numeric: tabular-nums; }
+
+  /* ===================== 运行弹窗（居中浮层） ===================== */
+  .run-modal { display: none; position: fixed; inset: 0; z-index: 9999; padding: 24px;
+    background: rgba(0, 0, 0, .55); align-items: center; justify-content: center; }
+  .run-modal.open { display: flex; }
+  .run-modal__box { display: flex; flex-direction: column; width: min(1100px, 92vw); height: min(660px, 80vh);
+    background: var(--ide-bg); border: 1px solid var(--ide-line); border-radius: 10px; overflow: hidden;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .28); }
+  .run-modal__box--console { width: min(880px, 92vw); height: min(560px, 76vh); }
+  .run-modal__head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; height: 44px;
+    padding: 0 12px; background: var(--ide-panel-2); border-bottom: 1px solid var(--ide-line); }
+  .run-modal__title { font-size: 14px; font-weight: 700; color: var(--ide-strong); white-space: nowrap; }
+  .run-status { font-size: 12px; padding: 2px 10px; border-radius: 999px;
+    background: var(--ide-panel); color: var(--ide-muted); white-space: nowrap; }
+  .run-status.is-run { background: rgba(0, 191, 165, .14); color: #00897b; }
+  .run-status.is-ok { background: #dcfce7; color: #047857; }
+  .run-status.is-err { background: #fee2e2; color: #b91c1c; }
+  .run-modal__tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .run-mini { height: 28px; padding: 0 10px; border: 1px solid var(--ide-btn-line); border-radius: 6px;
+    background: var(--ide-btn-bg); color: var(--ide-text); font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .run-mini:hover { border-color: var(--ide-accent); color: var(--ide-accent); }
+  .run-mini--danger:hover { border-color: #ef4444; color: #ef4444; }
+  .run-close { width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent;
+    color: var(--ide-muted); font-size: 20px; line-height: 1; cursor: pointer; }
+  .run-close:hover { background: var(--ide-panel); color: var(--ide-strong); }
+  .run-modal__body { flex: 1 1 auto; min-height: 0; display: flex; }
+  .run-modal__foot { flex: 0 0 auto; padding: 7px 12px; border-top: 1px solid var(--ide-line);
+    background: var(--ide-panel-2); color: var(--ide-muted); font-size: 12px; }
+
+  /* 控制台模式 */
+  .run-console { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .run-output { flex: 1 1 auto; margin: 0; padding: 12px; overflow: auto; white-space: pre-wrap;
+    word-break: break-word; font-family: Consolas, 'Courier New', monospace;
+    font-size: var(--ide-font-size, 14px); line-height: 1.55;
+    background: var(--ide-code-bg); color: var(--ide-code); }
+  .run-stdin { flex: 0 0 150px; display: flex; flex-direction: column; border-top: 1px solid var(--ide-line);
+    background: var(--ide-bg); }
+  .run-stdin__head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 12px; border-bottom: 1px solid var(--ide-line); background: var(--ide-panel-2);
+    font-size: 12px; color: var(--ide-muted); }
+  .run-stdin textarea { flex: 1 1 auto; width: 100%; border: 0; padding: 8px 12px; resize: none; outline: none;
+    font-family: Consolas, 'Courier New', monospace; font-size: 13px; line-height: 1.5;
+    background: var(--ide-code-bg); color: var(--ide-code); }
+
+  /* 图形界面模式 */
+  .run-gui { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; background: var(--ide-panel-2); }
+  .run-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center;
+    justify-content: center; overflow: hidden; background: var(--ide-panel-2); }
+  .run-stage img { display: none; max-width: 100%; max-height: 100%; outline: none; cursor: crosshair;
+    border: 1px solid var(--ide-line); box-shadow: 0 2px 10px rgba(16, 24, 40, .16); }
+  .run-stage img.is-on { display: block; }
+  .run-gui-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 8px; color: var(--ide-muted); font-size: 14px; text-align: center; padding: 20px; }
+  .run-gui-empty.is-off { display: none; }
+  .run-gui-empty__icon { font-size: 34px; color: var(--ide-accent); }
+  .run-gui-empty__sub { font-size: 12px; opacity: .8; }
+  .run-gui-log-wrap { flex: 0 0 auto; max-height: 110px; display: flex; gap: 10px; padding: 6px 12px;
+    border-top: 1px solid var(--ide-line); background: var(--ide-panel); }
+  .run-gui-log-wrap.is-off { display: none; }
+  .run-gui-log-wrap__tag { flex: 0 0 auto; color: var(--ide-muted); font-size: 11px; padding-top: 3px; }
+  .run-gui-log-wrap pre { flex: 1 1 auto; margin: 0; overflow: auto; white-space: pre-wrap;
+    font-family: Consolas, 'Courier New', monospace; font-size: 11.5px; line-height: 1.45; color: var(--ide-text); }
+
+  /* 我的作品弹窗 */
+  .ide-modal { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 9998; }
+  .ide-modal.open { display: flex; align-items: center; justify-content: center; }
+  .ide-modal-box { width: 90%; max-width: 900px; max-height: 80vh; background: var(--ide-bg);
+    border: 1px solid var(--ide-line); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+  .ide-modal-head { display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-bottom: 1px solid var(--ide-line); background: var(--ide-panel-2); }
+  .ide-modal-body { padding: 12px 16px; overflow: auto; }
+  .ide-work-item { display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; border: 1px solid var(--ide-line); border-radius: 6px; margin-bottom: 8px; }
+  .ide-work-item .meta { font-size: 12px; color: var(--ide-muted); margin-left: 8px; }
+  .ide-work-item .tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 3px;
+    background: rgba(0, 191, 165, .14); color: #00897b; font-size: 11px; line-height: 17px; }
+
+  @media (max-width: 1100px) {
+    .pg-side { position: absolute; top: 12px; bottom: 12px; left: 12px; z-index: 30; width: 260px;
+      flex-basis: 260px; box-shadow: 6px 0 18px rgba(16, 24, 40, .16); }
+    .pg-side.is-collapsed { width: 0; flex-basis: 0; box-shadow: none; }
+  }
+
+  /* 宽度不够时固定两行：品牌 / 语言 / 返回 一行，操作按钮单独一行。
+     四个语言页的行数、行高都固定，顶栏高度因此始终一致。 */
+  @media (max-width: 560px) {
+    .pg-top { padding: 8px 12px; }
+    .pg-main { flex-direction: column; padding: 8px; overflow: auto; }
+    .pg-col { height: 68vh; }
+    .pg-side { top: 8px; bottom: 8px; left: 8px; }
+    .run-modal { padding: 12px; }
+    .run-modal__box, .run-modal__box--console { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 8px; }
+    .run-stdin { flex-basis: 130px; }
+  }
+</style>
+</head>
+<body class="ide-page">
+
+<header class="pg-top">
+  <div class="pg-top__brand">
+    <span class="pg-top__name">Python</span>
+    <span class="pg-top__tag">{{ _('在线编程') }}</span>
+  </div>
+  <nav class="pg-langtabs">
+    {% for lang in languages %}
+    <a class="pg-langtab{% if lang.language == language %} is-on{% endif %}"
+       href="{{ url('ide_language', language=lang.language) }}">{{ lang.label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="pg-top__tools">
+    <input id="ide-title" class="pg-input" type="text" maxlength="100" placeholder="{{ _('作品名称') }}">
+    <button id="btn-run" class="pg-btn pg-btn--primary" type="button">{{ _('运行') }}</button>
+    <button id="btn-new" class="pg-btn" type="button">{{ _('新建') }}</button>
+    <button id="btn-save" class="pg-btn" type="button">{{ _('保存到云端') }}</button>
+    <button id="btn-my" class="pg-btn" type="button">{{ _('我的作品') }}</button>
+    {% if examples and examples.length %}
+    <select id="py-example" class="pg-select">
+      <option value="">{{ _('示例…') }}</option>
+      {% for item in examples %}
+      <option value="{{ loop.index0 }}">{{ item.title }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <a class="pg-btn" href="{{ url('ide_examples') }}">{{ _('示例作品') }}</a>
+    {% if handler.user.hasPriv(PRIV.PRIV_EDIT_SYSTEM) %}
+    <a class="pg-btn" href="{{ url('ide_admin') }}">{{ _('管理') }}</a>
+    {% endif %}
+  </div>
+  <div class="pg-top__right">
+    <a class="pg-back" href="{{ url('ide') }}">← {{ _('返回在线编程') }}</a>
+  </div>
+</header>
+
+{% if not handler.user._id %}
+<div class="pg-banner">{{ _('未登录：纯 Python 程序可以直接运行；turtle / tkinter / pygame 等图形程序需要登录后使用。') }}</div>
+{% endif %}
+
+<main class="pg-main">
+  <aside class="pg-side" id="pg-side">
+    <div class="pg-side__head">
+      <div class="pg-tabs">
+        <button id="pg-tab-files" class="pg-tab is-on" type="button">{{ _('文件') }}</button>
+        <button id="pg-tab-assets" class="pg-tab" type="button">{{ _('素材') }}</button>
+        <button id="pg-tab-library" class="pg-tab" type="button">{{ _('素材库') }}</button>
+      </div>
+      <button id="pg-side-close" class="pg-side__close" type="button" title="{{ _('收起侧栏') }}">×</button>
+    </div>
+
+    <div id="pg-files-panel" class="pg-side__panel">
+      <div id="pg-file-list" class="pg-filelist"></div>
+      <div class="pg-side__tip">{{ _('上传的素材会放一份到程序目录，运行时直接按文件名读取。') }}</div>
+    </div>
+
+    <div id="pg-assets-panel" class="pg-side__panel" style="display:none;">
+      <div class="pg-assets-toolbar">
+        <button id="pg-mkdir" class="pg-tool" type="button">＋ {{ _('文件夹') }}</button>
+        <label class="pg-tool pg-tool--upload">{{ _('上传文件') }}
+          <input id="pg-upload" type="file" multiple
+                 accept=".png,.jpg,.jpeg,.gif,.bmp,.webp,.svg,.wav,.mp3,.ogg,.flac,.ttf,.otf,.txt,.csv,.json,.dat">
+        </label>
+      </div>
+      <div id="pg-breadcrumb" class="pg-breadcrumb"></div>
+      <div id="pg-dir-list" class="pg-dirlist"></div>
+    </div>
+
+    <div id="pg-library-panel" class="pg-side__panel" style="display:none;">
+      <div class="pg-lib-tip">{{ _('管理员整理好的公共素材，点「添加」会复制到当前文件夹。') }}</div>
+      <div id="pg-lib-list" class="pg-liblist"></div>
+    </div>
+  </aside>
+
+  <section class="pg-col">
+    <div class="ide-col-head">
+      <button id="pg-side-open" class="ide-col-head__btn" type="button" title="{{ _('展开文件 / 素材栏') }}">☰</button>
+      <strong>{{ _('代码编辑器') }}</strong>
+      <span class="ide-fontctl">
+        <button type="button" class="ide-fontctl__btn" data-fontctl="-1" title="{{ _('缩小字号') }}">A-</button>
+        <span class="ide-fontctl__val" data-fontctl-val>16</span>
+        <button type="button" class="ide-fontctl__btn" data-fontctl="1" title="{{ _('放大字号') }}">A+</button>
+      </span>
+      <span class="ide-head-right">Python 3 · 自动识别 turtle / tkinter / pygame</span>
+    </div>
+    <div class="pg-editor" id="pg-editor">
+<textarea id="py-code" spellcheck="false">import turtle
+
+t = turtle.Turtle()
+for i in range(6):
+    t.forward(100)
+    t.right(60)
+
+turtle.done()</textarea>
+    </div>
+    <div class="pg-editor-hint">
+      {{ _('点右上角「运行」：纯 Python 在浏览器里跑，结果在弹窗里显示；代码里出现') }} <code>turtle</code>、<code>tkinter</code>、<code>pygame</code>、<code>Pygame Zero</code> {{ _('时，弹窗里直接显示程序画面，关掉弹窗就停止运行。快捷键：Ctrl + Enter。') }}
+    </div>
+  </section>
+</main>
+
+<!-- 运行结果 / 图形界面弹窗 -->
+<div id="run-modal" class="run-modal">
+  <div class="run-modal__box" id="run-modal-box">
+    <div class="run-modal__head">
+      <span class="run-modal__title" id="run-title">{{ _('运行结果') }}</span>
+      <span class="run-status" id="run-status">-</span>
+      <div class="run-modal__tools">
+        <button id="run-again" class="run-mini" type="button">{{ _('重新运行') }}</button>
+        <button id="run-stop" class="run-mini run-mini--danger" type="button">{{ _('停止') }}</button>
+        <button id="run-close" class="run-close" type="button" title="{{ _('关闭并停止') }}">×</button>
+      </div>
+    </div>
+    <div class="run-modal__body">
+      <div class="run-console" id="run-console">
+        <pre id="run-output" class="run-output"></pre>
+        <div class="run-stdin">
+          <div class="run-stdin__head">
+            <span>{{ _('运行输入（stdin）') }} · input() 每次读一行</span>
+            <button id="run-stdin-clear" class="run-mini" type="button">{{ _('清除') }}</button>
+          </div>
+          <textarea id="run-stdin" spellcheck="false" placeholder="{{ _('每行一条，如：小明 12') }}"></textarea>
+        </div>
+      </div>
+      <div class="run-gui" id="run-gui">
+        <div class="run-stage">
+          <img id="run-img" tabindex="0" alt="{{ _('程序画面') }}">
+          <div id="run-gui-empty" class="run-gui-empty">
+            <div class="run-gui-empty__icon">▶</div>
+            <div id="run-gui-empty-text">{{ _('正在启动图形环境…') }}</div>
+            <div class="run-gui-empty__sub">{{ _('画面出现后，鼠标和键盘可以直接操作') }}</div>
+          </div>
+        </div>
+        <div class="run-gui-log-wrap is-off" id="run-gui-log-wrap">
+          <span class="run-gui-log-wrap__tag">{{ _('程序输出') }}</span>
+          <pre id="run-gui-log"></pre>
+        </div>
+      </div>
+    </div>
+    <div class="run-modal__foot" id="run-hint"></div>
+  </div>
+</div>
+
+<!-- 我的作品 -->
+<div id="work-modal" class="ide-modal">
+  <div class="ide-modal-box">
+    <div class="ide-modal-head">
+      <strong>{{ _('我的 Python 作品') }}</strong>
+      <button class="run-mini" type="button" onclick="IdeWorks.close()">{{ _('关闭') }}</button>
+    </div>
+    <div class="ide-modal-body" id="work-list"></div>
+  </div>
+</div>
+
+<script>
+  window.__IDE__ = {
+    language: 'python',
+    userId: {{ (UserContext._id if UserContext else 0) | default(0) | dump | safe }},
+    url: {
+      projects: '{{ url("ide_projects") }}',
+      save: '{{ url("ide_project_save") }}',
+      del: '{{ url("ide_project_delete") }}',
+      share: '{{ url("ide_project_share") }}',
+      load: '{{ url("ide_project_load", pid=999999) }}'.replace('999999', ''),
+      langBase: '{{ url("ide_language", language="python") }}',
+      guiStart: '{{ url("ide_pygui_start") }}',
+      guiStop: '{{ url("ide_pygui_stop") }}',
+      guiInput: '{{ url("ide_pygui_input") }}',
+      guiFrame: '{{ url("ide_pygui_frame", sid="__SID__") }}',
+      guiStatus: '{{ url("ide_pygui_status", sid="__SID__") }}',
+      assets: '{{ url("ide_pygui_assets") }}',
+      assetMkdir: '{{ url("ide_pygui_asset_mkdir") }}',
+      assetDelete: '{{ url("ide_pygui_asset_delete") }}',
+      assetFile: '{{ url("ide_pygui_asset_file") }}',
+      library: '{{ url("ide_pygui_library") }}',
+      libraryAdd: '{{ url("ide_pygui_library_add") }}'
+    },
+    examples: {{ examples | dump | safe }}
+  };
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  var Base = window.__IDE__;
+  var LOGIN = !!Base.userId;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function request(url, options) {
+    options = options || {};
+    return fetch(url, {
+      method: options.method || 'GET',
+      credentials: 'same-origin',
+      headers: Object.assign(
+        { 'Accept': 'application/json' },
+        options.body ? { 'Content-Type': 'application/json' } : {},
+        options.headers || {}
+      ),
+      body: options.body ? JSON.stringify(options.body) : undefined
+    }).then(function (r) { return r.json(); });
+  }
+
+  function toast(msg) {
+    var box = $('ide-toast');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ide-toast';
+      box.style.cssText = 'position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:10000;'
+        + 'background:rgba(0,0,0,.82);color:#fff;padding:10px 18px;border-radius:6px;font-size:14px;'
+        + 'max-width:70vw;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .25s;';
+      document.body.appendChild(box);
+    }
+    box.textContent = msg;
+    box.style.opacity = '1';
+    box.style.display = 'block';
+    if (box.__timer) clearTimeout(box.__timer);
+    box.__timer = setTimeout(function () { box.style.opacity = '0'; }, 2600);
+  }
+
+  var state = { pid: 0, changed: false };
+  // 「新建」用的初始示例代码（在 CodeMirror 接管 textarea 之前先留一份）
+  var defaultCode = $('py-code') ? $('py-code').value : '';
+
+  // ------------------------------------------------------------------
+  // 编辑器（CodeMirror，Python 语法高亮）
+  // ------------------------------------------------------------------
+  function loadScripts(list, cb) {
+    var i = 0;
+    (function next() {
+      if (i >= list.length) { cb(); return; }
+      var src = list[i++];
+      if (document.querySelector('script[data-ide-src="' + src + '"]')) { next(); return; }
+      var s = document.createElement('script');
+      s.src = src;
+      s.setAttribute('data-ide-src', src);
+      s.onload = next;
+      s.onerror = next;
+      document.head.appendChild(s);
+    })();
+  }
+
+  function loadStyles(list) {
+    list.forEach(function (href) {
+      if (document.querySelector('link[data-ide-href="' + href + '"]')) return;
+      var l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = href;
+      l.setAttribute('data-ide-href', href);
+      document.head.appendChild(l);
+    });
+  }
+
+  var Ed = {
+    cm: null,
+    loading: false,
+    callbacks: [],
+
+    ensure: function (cb) {
+      var self = this;
+      if (this.cm) { if (cb) cb(); return; }
+      if (cb) this.callbacks.push(cb);
+      if (this.loading) return;
+      this.loading = true;
+      loadStyles(['/python/css/CodeMirror.css', '/python/css/solarized.css']);
+      loadScripts([
+        '/python/CodeMirror.js',
+        '/python/mode/python.js'
+      ], function () {
+        var ta = $('py-code');
+        if (ta && window.CodeMirror) {
+          self.cm = window.CodeMirror.fromTextArea(ta, {
+            lineNumbers: true,
+            lineWrapping: true,
+            mode: 'python',
+            theme: 'default',
+            indentUnit: 4,
+            tabSize: 4
+          });
+          self.cm.setSize('100%', '100%');
+          self.cm.on('change', function () { state.changed = true; });
+          FontCtl.apply();
+        }
+        self.loading = false;
+        var list = self.callbacks;
+        self.callbacks = [];
+        list.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+      });
+    },
+
+    get: function () {
+      return this.cm ? this.cm.getValue() : ($('py-code') ? $('py-code').value : '');
+    },
+
+    set: function (code) {
+      if (this.cm) this.cm.setValue(code);
+      else if ($('py-code')) $('py-code').value = code;
+      state.changed = false;
+    },
+
+    focus: function () {
+      if (this.cm) { try { this.cm.focus(); } catch (e) { /* ignore */ } }
+    }
+  };
+
+  // ------------------------------------------------------------------
+  // 图形程序识别：turtle / tkinter / pygame / Pygame Zero
+  // ------------------------------------------------------------------
+  function isGuiCode(src) {
+    var s = String(src || '');
+    if (/^\s*(?:import|from)\s+(?:turtle|tkinter|Tkinter|pygame|pgzero)\b/m.test(s)) return true;
+    if (/\bpygame\s*\./.test(s)) return true;
+    if (/\btkinter\b/.test(s)) return true;
+    if (/^\s*WIDTH\s*=/m.test(s) && /\bdef\s+draw\s*\(/.test(s)) return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------------
+  // 运行弹窗：控制台（Skulpt） / 图形界面（服务器 Xvfb 画面流）
+  // ------------------------------------------------------------------
+  var Run = {
+    open: false,
+    mode: '',
+    sid: '',
+    running: false,
+    consoleRunning: false,
+    aborted: true,
+    // 每次控制台运行换一个编号：关闭/重启后旧的那次程序回调一律忽略
+    consoleToken: 0,
+    skulptLoading: false,
+    skulptCallbacks: [],
+    lastSeq: -1,
+    lastUrl: '',
+    frameTimer: null,
+    statusTimer: null,
+    moveTimer: null,
+    frameInFlight: false,
+    box: { x: 0, y: 0, w: 900, h: 700 },
+    mouseDown: false,
+    heldKeys: {}
+  };
+
+  var GUI_MIN_W = 900;
+  var GUI_MIN_H = 700;
+
+  function setRunStatus(text, tone) {
+    var el = $('run-status');
+    el.textContent = text;
+    el.className = 'run-status' + (tone ? ' is-' + tone : '');
+  }
+
+  function setHint(text) {
+    $('run-hint').textContent = text;
+  }
+
+  function openModal(mode) {
+    Run.mode = mode;
+    Run.open = true;
+    var modal = $('run-modal');
+    modal.classList.add('open');
+    $('run-modal-box').className = 'run-modal__box run-modal__box--' + mode;
+    $('run-title').textContent = mode === 'gui' ? '图形界面' : '运行结果';
+    $('run-console').style.display = mode === 'console' ? '' : 'none';
+    $('run-gui').style.display = mode === 'gui' ? '' : 'none';
+    $('run-output').textContent = '';
+    $('run-gui-log').textContent = '';
+    $('run-gui-log-wrap').classList.add('is-off');
+    $('run-img').classList.remove('is-on');
+    $('run-gui-empty').classList.remove('is-off');
+    $('run-gui-empty-text').textContent = '正在启动图形环境…';
+    setHint(mode === 'gui'
+      ? '画面出现后可以直接用鼠标、键盘操作；关闭本窗口即停止运行。'
+      : '点「重新运行」可再跑一次；关闭本窗口即停止。');
+  }
+
+  function hideModal() {
+    $('run-modal').classList.remove('open');
+    Run.open = false;
+    Ed.focus();
+  }
+
+  function runCode() {
+    var code = Ed.get();
+    if (!code.trim()) { toast('代码为空，先写点东西再运行'); return; }
+    stopRun();
+    var gui = isGuiCode(code);
+    openModal(gui ? 'gui' : 'console');
+    if (gui) startGui(code);
+    else startConsole(code);
+  }
+
+  function stopRun() {
+    var hadSid = Run.sid;
+    var wasRunning = Run.consoleRunning;
+    Run.consoleRunning = false;
+    Run.aborted = true;
+    Run.consoleToken += 1;
+    Run.running = false;
+    Run.sid = '';
+    Run.lastSeq = -1;
+    clearTimeout(Run.frameTimer);
+    clearTimeout(Run.statusTimer);
+    clearTimeout(Run.moveTimer);
+    Run.frameTimer = Run.statusTimer = Run.moveTimer = null;
+    releaseKeys();
+    if (hadSid) {
+      fetch(Base.url.guiStop, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ sid: hadSid })
+      }).catch(function () {});
+    }
+    var img = $('run-img');
+    if (img) img.classList.remove('is-on');
+    if (Run.lastUrl) { try { URL.revokeObjectURL(Run.lastUrl); } catch (e) { /* ignore */ } Run.lastUrl = ''; }
+    if (Run.open) {
+      $('run-gui-empty').classList.remove('is-off');
+      $('run-gui-empty-text').textContent = '点右上角「重新运行」启动程序';
+      $('run-gui-log-wrap').classList.add('is-off');
+      if (wasRunning) setRunStatus('已停止', '');
+    }
+  }
+
+  function closeModal() {
+    stopRun();
+    hideModal();
+  }
+
+  /* ---------------- 控制台：浏览器内 Skulpt ---------------- */
+
+  function ensureSkulpt(cb) {
+    if (window.Sk) { cb(); return; }
+    Run.skulptCallbacks.push(cb);
+    if (Run.skulptLoading) return;
+    Run.skulptLoading = true;
+    loadScripts(['/python/skulpt.min.js', '/python/skulpt-stdlib.js'], function () {
+      Run.skulptLoading = false;
+      var list = Run.skulptCallbacks;
+      Run.skulptCallbacks = [];
+      list.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+    });
+  }
+
+  function startConsole(code) {
+    Run.aborted = false;
+    Run.consoleToken += 1;
+    var token = Run.consoleToken;
+    Run.consoleRunning = true;
+    setRunStatus('运行中…', 'run');
+    ensureSkulpt(function () { runSkulpt(code, token); });
+  }
+
+  function runSkulpt(code, token) {
+    if (Run.aborted || token !== Run.consoleToken) return;
+    var out = $('run-output');
+    var lines = String($('run-stdin').value || '').replace(/\r\n/g, '\n').split('\n');
+    var pos = 0;
+
+    function stale() {
+      return Run.aborted || token !== Run.consoleToken;
+    }
+
+    function write(text) {
+      if (stale()) throw new Error('已停止');
+      out.textContent += text;
+      out.scrollTop = out.scrollHeight;
+    }
+
+    Sk.configure({
+      output: write,
+      inputfun: function (prompt) {
+        if (stale()) throw new Error('已停止');
+        if (prompt) write(prompt);
+        if (pos >= lines.length) {
+          write('\n[没有可用的输入了：在下方「运行输入」里补齐后再点「重新运行」]\n');
+          throw new Error('EOFError: 输入已用尽');
+        }
+        var line = lines[pos];
+        pos += 1;
+        write(line + '\n');
+        return line;
+      },
+      inputfunTakesPrompt: true,
+      read: function (x) {
+        if (Sk.builtinFiles === undefined || Sk.builtinFiles.files[x] === undefined) {
+          throw new Error("File not found: '" + x + "'");
+        }
+        return Sk.builtinFiles.files[x];
+      },
+      yieldLimit: 1000
+    });
+
+    Sk.misceval.asyncToPromise(function () {
+      return Sk.importMainWithBody('<stdin>', false, code, true);
+    }).then(function () {
+      if (token !== Run.consoleToken) return;
+      Run.consoleRunning = false;
+      if (!out.textContent) out.textContent = '（程序没有输出）\n';
+      setRunStatus('运行结束', 'ok');
+    }, function (err) {
+      if (token !== Run.consoleToken) return;
+      Run.consoleRunning = false;
+      out.textContent += '\n' + String(err);
+      out.scrollTop = out.scrollHeight;
+      setRunStatus('运行出错', 'err');
+    });
+  }
+
+  /* ---------------- 图形界面：服务器 Xvfb + 画面流 ---------------- */
+
+  function startGui(code) {
+    if (!LOGIN) {
+      setRunStatus('请先登录', 'err');
+      $('run-gui-empty-text').textContent = '图形程序需要登录后运行，请先登录再回来。';
+      return;
+    }
+    setRunStatus('启动中…', 'run');
+    fetch(Base.url.guiStart, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ code: code })
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      if (!data || !data.ok) {
+        var msg = (data && data.error) || '启动失败';
+        setRunStatus('启动失败', 'err');
+        $('run-gui-empty-text').textContent = msg;
+        return;
+      }
+      // 弹窗在启动过程中被关掉：立刻回收刚开出来的会话
+      if (!Run.open || Run.mode !== 'gui') {
+        fetch(Base.url.guiStop, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ sid: data.sid })
+        }).catch(function () {});
+        return;
+      }
+      Run.sid = data.sid;
+      Run.running = true;
+      Run.lastSeq = -1;
+      Run.heldKeys = {};
+      Run.box = { x: 0, y: 0, w: data.width || GUI_MIN_W, h: data.height || GUI_MIN_H };
+      setRunStatus(data.mode === 'pgzero' ? '运行中 · Pygame Zero' : '运行中', 'run');
+      $('run-img').focus();
+      loadFrame();
+      pollStatus();
+    }).catch(function () {
+      setRunStatus('网络错误', 'err');
+      $('run-gui-empty-text').textContent = '网络错误，启动失败。';
+    });
+  }
+
+  function frameUrl() {
+    return Base.url.guiFrame.replace('__SID__', encodeURIComponent(Run.sid))
+      + '?since=' + Run.lastSeq + '&t=' + Date.now();
+  }
+
+  function statusUrl() {
+    return Base.url.guiStatus.replace('__SID__', encodeURIComponent(Run.sid)) + '?t=' + Date.now();
+  }
+
+  function loadFrame() {
+    if (!Run.running || !Run.sid) return;
+    if (Run.frameInFlight) return;
+    Run.frameInFlight = true;
+    fetch(frameUrl(), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (res) {
+        if (!res.ok) return null;
+        if (res.status === 204) return null;
+        var hb = res.headers.get('X-Gui-Box');
+        if (hb) {
+          var p = hb.split(',').map(Number);
+          if (p.length === 4 && p.every(function (n) { return isFinite(n); })) {
+            Run.box = { x: p[0], y: p[1], w: p[2], h: p[3] };
+          }
+        }
+        var seq = Number(res.headers.get('X-Gui-Seq') || 0);
+        if (seq && seq <= Run.lastSeq) {
+          try { if (res.body) res.body.cancel(); } catch (e) { /* ignore */ }
+          return null;
+        }
+        return res.blob().then(function (blob) { return { blob: blob, seq: seq }; });
+      })
+      .then(function (frame) {
+        if (!frame) return;
+        Run.lastSeq = frame.seq || Run.lastSeq;
+        var objUrl = URL.createObjectURL(frame.blob);
+        var old = Run.lastUrl;
+        Run.lastUrl = objUrl;
+        var img = $('run-img');
+        img.onload = function () {
+          img.classList.add('is-on');
+          $('run-gui-empty').classList.add('is-off');
+        };
+        img.src = objUrl;
+        if (old) setTimeout(function () { try { URL.revokeObjectURL(old); } catch (e) { /* ignore */ } }, 2500);
+      })
+      .catch(function () { /* 下一轮再试 */ })
+      .then(function () {
+        Run.frameInFlight = false;
+        if (Run.running) Run.frameTimer = setTimeout(loadFrame, 5);
+      });
+  }
+
+  function pollStatus() {
+    if (!Run.sid) return;
+    fetch(statusUrl(), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (!data || !data.ok || !Run.running) return;
+        var log = data.log || '';
+        $('run-gui-log').textContent = log;
+        $('run-gui-log-wrap').classList.toggle('is-off', !log);
+        if (!data.alive) setRunStatus('程序已结束', '');
+      })
+      .catch(function () { /* ignore */ })
+      .then(function () {
+        if (Run.sid) Run.statusTimer = setTimeout(pollStatus, 2000);
+      });
+  }
+
+  function sendInput(payload) {
+    if (!Run.running || !Run.sid) return;
+    payload.sid = Run.sid;
+    fetch(Base.url.guiInput, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload)
+    }).catch(function () {});
+  }
+
+  function toScreen(ev) {
+    var img = $('run-img');
+    var rect = img.getBoundingClientRect();
+    var nw = img.naturalWidth || Run.box.w || 1;
+    var nh = img.naturalHeight || Run.box.h || 1;
+    var sx = Run.box.x + (ev.clientX - rect.left) * (nw / Math.max(1, rect.width));
+    var sy = Run.box.y + (ev.clientY - rect.top) * (nh / Math.max(1, rect.height));
+    return {
+      x: Math.max(0, Math.min(GUI_MIN_W - 1, Math.round(sx))),
+      y: Math.max(0, Math.min(GUI_MIN_H - 1, Math.round(sy)))
+    };
+  }
+
+  var HOLD_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '];
+  var SPECIAL_KEYS = ['Tab', 'Enter', 'Backspace', 'Escape', 'Delete', 'Insert',
+    'Home', 'End', 'PageUp', 'PageDown', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6',
+    'F7', 'F8', 'F9', 'F10', 'F11', 'F12'];
+
+  function releaseKeys() {
+    for (var k in Run.heldKeys) {
+      if (!Run.heldKeys[k]) continue;
+      Run.heldKeys[k] = false;
+      sendInput({ type: 'keyup', key: k });
+    }
+  }
+
+  function bindGuiInput() {
+    var img = $('run-img');
+
+    img.addEventListener('pointerdown', function (ev) {
+      if (!Run.running) return;
+      img.focus();
+      Run.mouseDown = true;
+      var p = toScreen(ev);
+      sendInput({ type: 'down', x: p.x, y: p.y, button: ev.button === 2 ? 3 : (ev.button === 1 ? 2 : 1) });
+      if (img.setPointerCapture) { try { img.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ } }
+    });
+
+    img.addEventListener('pointermove', function (ev) {
+      if (!Run.running || !Run.mouseDown) return;
+      if (Run.moveTimer) return;
+      var p = toScreen(ev);
+      Run.moveTimer = setTimeout(function () {
+        Run.moveTimer = null;
+        sendInput({ type: 'move', x: p.x, y: p.y });
+      }, 16);
+    });
+
+    img.addEventListener('pointerup', function (ev) {
+      if (!Run.running) return;
+      Run.mouseDown = false;
+      var p = toScreen(ev);
+      sendInput({ type: 'up', x: p.x, y: p.y, button: ev.button === 2 ? 3 : (ev.button === 1 ? 2 : 1) });
+    });
+
+    img.addEventListener('wheel', function (ev) {
+      if (!Run.running) return;
+      ev.preventDefault();
+      var p = toScreen(ev);
+      sendInput({ type: 'scroll', x: p.x, y: p.y, delta: ev.deltaY > 0 ? 1 : -1 });
+    }, { passive: false });
+
+    img.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+
+    img.addEventListener('keydown', function (ev) {
+      if (!Run.running) return;
+      if (HOLD_KEYS.indexOf(ev.key) >= 0) {
+        ev.preventDefault();
+        if (ev.repeat || Run.heldKeys[ev.key]) return;
+        Run.heldKeys[ev.key] = true;
+        sendInput({ type: 'keydown', key: ev.key });
+        return;
+      }
+      ev.preventDefault();
+      var printable = ev.key.length === 1 && !ev.ctrlKey && !ev.altKey && !ev.metaKey
+        && SPECIAL_KEYS.indexOf(ev.key) < 0;
+      if (printable) {
+        sendInput({ type: 'text', text: ev.key });
+      } else {
+        sendInput({
+          type: 'key', key: ev.key,
+          ctrl: ev.ctrlKey, alt: ev.altKey, shift: ev.shiftKey, meta: ev.metaKey
+        });
+      }
+    });
+
+    img.addEventListener('keyup', function (ev) {
+      if (!Run.running || HOLD_KEYS.indexOf(ev.key) < 0) return;
+      ev.preventDefault();
+      if (!Run.heldKeys[ev.key]) return;
+      Run.heldKeys[ev.key] = false;
+      sendInput({ type: 'keyup', key: ev.key });
+    });
+
+    img.addEventListener('blur', releaseKeys);
+    window.addEventListener('blur', releaseKeys);
+  }
+
+  // ------------------------------------------------------------------
+  // 侧栏：文件 / 素材 / 公共素材库
+  // ------------------------------------------------------------------
+  var Asset = {
+    curDir: '',
+    libLoaded: false,
+
+    fmtSize: function (n) {
+      if (!n) return '0 B';
+      if (n < 1024) return n + ' B';
+      if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+      return (n / 1024 / 1024).toFixed(1) + ' MB';
+    },
+
+    fileUrl: function (rel) {
+      return Base.url.assetFile + '?path=' + encodeURIComponent(rel || '');
+    },
+
+    fileExt: function (rel) {
+      return (String(rel || '').split('.').pop() || '').toLowerCase();
+    },
+
+    iconInfo: function (rel) {
+      var ext = this.fileExt(rel);
+      if (['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg'].indexOf(ext) >= 0) return { text: 'IMG', cls: 'image' };
+      if (['wav', 'mp3', 'ogg', 'flac'].indexOf(ext) >= 0) return { text: 'AUD', cls: 'sound' };
+      if (['ttf', 'otf'].indexOf(ext) >= 0) return { text: 'FNT', cls: 'font' };
+      return { text: 'TXT', cls: 'data' };
+    },
+
+    row: function (iconText, iconClass, name, sub, tag) {
+      var row = document.createElement('div');
+      row.className = 'pg-file' + (tag ? ' is-on' : '');
+      var icon = document.createElement('span');
+      icon.className = 'pg-file__icon ' + iconClass;
+      icon.textContent = iconText;
+      var meta = document.createElement('span');
+      meta.className = 'pg-file__meta';
+      var nameEl = document.createElement('span');
+      nameEl.className = 'pg-file__name';
+      nameEl.title = name;
+      nameEl.textContent = name;
+      var subEl = document.createElement('span');
+      subEl.className = 'pg-file__sub';
+      subEl.textContent = sub;
+      meta.appendChild(nameEl);
+      meta.appendChild(subEl);
+      row.appendChild(icon);
+      row.appendChild(meta);
+      if (tag) {
+        var tagEl = document.createElement('span');
+        tagEl.className = 'pg-file__tag';
+        tagEl.textContent = tag;
+        row.appendChild(tagEl);
+      }
+      return row;
+    },
+
+    renderFileList: function (list) {
+      var box = $('pg-file-list');
+      if (!box) return;
+      box.innerHTML = '';
+      box.appendChild(this.row('PY', 'pg-file__icon--py', 'main.py', '当前编辑的代码', '编辑中'));
+      box.appendChild(this.row('APP', 'pg-file__icon--auto', 'app.py', '图形程序运行入口（自动生成）', ''));
+      var self = this;
+      (list || []).forEach(function (item) {
+        var info = self.iconInfo(item.path);
+        box.appendChild(self.row(info.text, 'pg-file__icon--' + info.cls, item.path, self.fmtSize(item.size), ''));
+      });
+    },
+
+    loadDir: function (dir) {
+      var self = this;
+      if (!LOGIN) {
+        this.renderDir({ dir: '', breadcrumbs: [{ name: '素材库', path: '' }], folders: [], files: [], assets: [] });
+        return;
+      }
+      fetch(Base.url.assets + '?dir=' + encodeURIComponent(dir || ''), { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) { toast((data && data.error) || '素材加载失败'); return; }
+          self.curDir = data.dir || '';
+          self.renderDir(data);
+          self.renderFileList(data.assets || []);
+        })
+        .catch(function () { toast('素材加载失败'); });
+    },
+
+    renderDir: function (data) {
+      var self = this;
+      var crumb = $('pg-breadcrumb');
+      crumb.innerHTML = '';
+      (data.breadcrumbs || []).forEach(function (c, i) {
+        if (i) {
+          var sep = document.createElement('span');
+          sep.textContent = '/';
+          crumb.appendChild(sep);
+        }
+        var a = document.createElement('a');
+        a.textContent = c.name;
+        a.addEventListener('click', function () { self.loadDir(c.path); });
+        crumb.appendChild(a);
+      });
+
+      var list = $('pg-dir-list');
+      list.innerHTML = '';
+
+      (data.folders || []).forEach(function (f) {
+        var row = document.createElement('div');
+        row.className = 'pg-dir';
+        var icon = document.createElement('span');
+        icon.className = 'pg-dir__icon';
+        icon.textContent = 'DIR';
+        var nameEl = document.createElement('span');
+        nameEl.className = 'pg-dir__name';
+        nameEl.textContent = f.name;
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'pg-dir__del';
+        del.title = '删除文件夹';
+        del.textContent = '×';
+        del.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          self.remove(f.path);
+        });
+        row.appendChild(icon);
+        row.appendChild(nameEl);
+        row.appendChild(del);
+        row.addEventListener('click', function () { self.loadDir(f.path); });
+        list.appendChild(row);
+      });
+
+      (data.files || []).forEach(function (item) {
+        var info = self.iconInfo(item.path);
+        var row = document.createElement('div');
+        row.className = 'pg-file';
+        var icon = document.createElement('span');
+        icon.className = 'pg-file__icon pg-file__icon--' + info.cls;
+        icon.textContent = info.text;
+        var meta = document.createElement('span');
+        meta.className = 'pg-file__meta';
+        var nameEl = document.createElement('span');
+        nameEl.className = 'pg-file__name';
+        nameEl.title = item.path;
+        nameEl.textContent = item.name;
+        var subEl = document.createElement('span');
+        subEl.className = 'pg-file__sub';
+        subEl.textContent = self.fmtSize(item.size);
+        meta.appendChild(nameEl);
+        meta.appendChild(subEl);
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'pg-asset__del';
+        del.title = '删除';
+        del.textContent = '×';
+        del.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          self.remove(item.path);
+        });
+        row.appendChild(icon);
+        row.appendChild(meta);
+        row.appendChild(del);
+        row.title = '点击在新窗口打开';
+        row.addEventListener('click', function () {
+          window.open(self.fileUrl(item.path), '_blank', 'noopener');
+        });
+        list.appendChild(row);
+      });
+
+      if (!(data.folders || []).length && !(data.files || []).length) {
+        var empty = document.createElement('div');
+        empty.className = 'pg-dirlist__empty';
+        empty.textContent = '这个文件夹还是空的，点上方「上传文件」放点东西进来';
+        list.appendChild(empty);
+      }
+    },
+
+    remove: function (rel) {
+      var self = this;
+      if (!rel) return;
+      if (!window.confirm('确定删除「' + rel + '」吗？文件夹会连同里面的文件一起删掉。')) return;
+      fetch(Base.url.assetDelete, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ path: rel })
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (data && data.ok) {
+          self.curDir = data.dir || '';
+          self.renderDir(data);
+          self.renderFileList(data.assets || []);
+        } else if (data && data.error) {
+          toast(data.error);
+        }
+      }).catch(function () { toast('删除失败'); });
+    },
+
+    upload: function (fileList) {
+      var self = this;
+      var files = Array.prototype.slice.call(fileList || []);
+      if (!files.length || !LOGIN) return;
+      var pending = files.length;
+      var last = null;
+      files.forEach(function (file) {
+        fetch(Base.url.assets + '?dir=' + encodeURIComponent(self.curDir) + '&name=' + encodeURIComponent(file.name), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          credentials: 'same-origin',
+          body: file
+        }).then(function (res) { return res.json(); }).then(function (data) {
+          if (data && data.ok) last = data;
+          else if (data && data.error) toast('「' + file.name + '」' + data.error);
+        }).catch(function () {
+          toast('「' + file.name + '」上传失败');
+        }).then(function () {
+          pending -= 1;
+          if (pending > 0) return;
+          if (last) {
+            self.curDir = last.dir || '';
+            self.renderDir(last);
+            self.renderFileList(last.assets || []);
+          } else {
+            self.loadDir(self.curDir);
+          }
+        });
+      });
+    },
+
+    mkdir: function () {
+      var self = this;
+      if (!LOGIN) { toast('请先登录'); return; }
+      var name = window.prompt('新建文件夹名称（建在「' + (self.curDir || '素材库根目录') + '」下）');
+      if (!name) return;
+      fetch(Base.url.assetMkdir, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ dir: self.curDir, name: name.trim() })
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (data && data.ok) {
+          self.renderDir(data);
+          self.renderFileList(data.assets || []);
+        } else {
+          toast((data && data.error) || '新建文件夹失败');
+        }
+      }).catch(function () { toast('新建文件夹失败'); });
+    },
+
+    loadLibrary: function (force) {
+      var self = this;
+      if (!LOGIN) {
+        $('pg-lib-list').innerHTML = '<div class="pg-lib-tip">登录后可以使用公共素材库</div>';
+        return;
+      }
+      if (this.libLoaded && !force) return;
+      fetch(Base.url.library, { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) return;
+          self.libLoaded = true;
+          self.renderLibrary(data.items || []);
+        })
+        .catch(function () { /* ignore */ });
+    },
+
+    renderLibrary: function (items) {
+      var self = this;
+      var list = $('pg-lib-list');
+      list.innerHTML = '';
+      if (!items.length) {
+        list.innerHTML = '<div class="pg-lib-tip">管理员还没有上传公共素材</div>';
+        return;
+      }
+      items.forEach(function (item) {
+        var info = self.iconInfo('x.' + (item.ext || ''));
+        var row = document.createElement('div');
+        row.className = 'pg-lib-item';
+        var icon = document.createElement('span');
+        icon.className = 'pg-file__icon pg-file__icon--' + (info.cls || 'data');
+        icon.textContent = info.text;
+        var meta = document.createElement('span');
+        meta.className = 'pg-lib-item__meta';
+        var nameEl = document.createElement('span');
+        nameEl.className = 'pg-lib-item__name';
+        nameEl.title = item.name;
+        nameEl.textContent = item.name;
+        var subEl = document.createElement('span');
+        subEl.className = 'pg-lib-item__sub';
+        subEl.textContent = (item.kindLabel || '') + ' · ' + self.fmtSize(item.size);
+        meta.appendChild(nameEl);
+        meta.appendChild(subEl);
+        var add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'pg-lib-add';
+        add.textContent = '添加';
+        add.addEventListener('click', function () { self.addLibrary(item, add); });
+        row.appendChild(icon);
+        row.appendChild(meta);
+        row.appendChild(add);
+        list.appendChild(row);
+      });
+    },
+
+    addLibrary: function (item, btn) {
+      var self = this;
+      if (!LOGIN) { toast('请先登录'); return; }
+      btn.disabled = true;
+      fetch(Base.url.libraryAdd, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ id: item.id, dir: self.curDir })
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (data && data.ok) {
+          self.curDir = data.dir || '';
+          self.renderDir(data);
+          self.renderFileList(data.assets || []);
+          toast('已添加「' + (data.name || item.name) + '」');
+        } else {
+          toast((data && data.error) || '添加失败');
+          btn.disabled = false;
+        }
+      }).catch(function () {
+        toast('添加失败');
+        btn.disabled = false;
+      });
+    }
+  };
+
+  function showSideTab(name) {
+    ['files', 'assets', 'library'].forEach(function (tab) {
+      var btn = $('pg-tab-' + tab);
+      if (btn) btn.classList.toggle('is-on', tab === name);
+    });
+    $('pg-files-panel').style.display = name === 'files' ? '' : 'none';
+    $('pg-assets-panel').style.display = name === 'assets' ? '' : 'none';
+    $('pg-library-panel').style.display = name === 'library' ? '' : 'none';
+    if (name === 'assets') Asset.loadDir(Asset.curDir);
+    if (name === 'library') Asset.loadLibrary(false);
+  }
+
+  // ------------------------------------------------------------------
+  // 我的作品
+  // ------------------------------------------------------------------
+  var Works = {
+    open: function () {
+      $('work-modal').classList.add('open');
+      var list = $('work-list');
+      list.innerHTML = '<div style="color:#888;">加载中…</div>';
+      request(Base.url.projects + '?language=python')
+        .then(function (res) {
+          if (!res || !res.ok) { list.innerHTML = '<div style="color:#c00;">请先登录后再使用云端作品功能</div>'; return; }
+          if (!res.projects.length) { list.innerHTML = '<div style="color:#888;">暂无作品</div>'; return; }
+          list.innerHTML = '';
+          res.projects.forEach(function (p) {
+            var row = document.createElement('div');
+            row.className = 'ide-work-item';
+
+            var left = document.createElement('div');
+            var title = document.createElement('strong');
+            title.textContent = p.title || '未命名作品';
+            left.appendChild(title);
+            if (p.shared) {
+              var tag = document.createElement('span');
+              tag.className = 'tag';
+              tag.textContent = '已公开';
+              left.appendChild(tag);
+            }
+            var meta = document.createElement('span');
+            meta.className = 'meta';
+            meta.textContent = '#' + p.pid + ' · ' + (p.updateAt ? new Date(p.updateAt).toLocaleString() : '');
+            left.appendChild(meta);
+
+            var right = document.createElement('div');
+
+            var openBtn = document.createElement('button');
+            openBtn.className = 'run-mini';
+            openBtn.type = 'button';
+            openBtn.textContent = '打开';
+            openBtn.onclick = function () { Works.close(); loadProject(p.pid); };
+            right.appendChild(openBtn);
+
+            var shareBtn = document.createElement('button');
+            shareBtn.className = 'run-mini';
+            shareBtn.type = 'button';
+            shareBtn.style.marginLeft = '6px';
+            shareBtn.textContent = p.shared ? '取消公开' : '公开';
+            shareBtn.onclick = function () {
+              request(Base.url.share, { method: 'POST', body: { pid: p.pid, shared: p.shared ? 0 : 1 } })
+                .then(function (r) {
+                  if (r && r.ok) {
+                    p.shared = r.shared;
+                    Works.open();
+                    toast(r.shared ? '已公开到作品展示' : '已取消公开');
+                  } else {
+                    toast('操作失败');
+                  }
+                });
+            };
+            right.appendChild(shareBtn);
+
+            var delBtn = document.createElement('button');
+            delBtn.className = 'run-mini';
+            delBtn.type = 'button';
+            delBtn.style.marginLeft = '6px';
+            delBtn.textContent = '删除';
+            delBtn.onclick = function () {
+              request(Base.url.del, { method: 'POST', body: { pid: p.pid } }).then(function (r) {
+                if (r && r.ok) row.parentNode.removeChild(row);
+                else toast('删除失败');
+              });
+            };
+            right.appendChild(delBtn);
+
+            row.appendChild(left);
+            row.appendChild(right);
+            list.appendChild(row);
+          });
+        })
+        .catch(function (e) { list.innerHTML = '<div style="color:#c00;">加载失败：' + e.message + '</div>'; });
+    },
+
+    close: function () { $('work-modal').classList.remove('open'); }
+  };
+
+  // ------------------------------------------------------------------
+  // 保存 / 载入
+  // ------------------------------------------------------------------
+  function saveProject() {
+    if (!LOGIN) { toast('请先登录后再保存作品'); return; }
+    var title = $('ide-title').value || '未命名作品';
+    request(Base.url.save, {
+      method: 'POST',
+      body: { pid: state.pid || 0, language: 'python', title: title, code: Ed.get(), binary: false }
+    }).then(function (res) {
+      if (res && res.ok) {
+        state.pid = res.pid;
+        state.changed = false;
+        window.location.hash = '#' + res.pid;
+        toast('已保存到云端');
+      } else {
+        toast((res && res.error) || '保存失败');
+      }
+    }).catch(function (e) { toast('保存失败：' + e.message); });
+  }
+
+  function loadProject(pid) {
+    request(Base.url.load + pid).then(function (res) {
+      if (!res || !res.ok) { toast((res && res.error) || '打开失败'); return; }
+      var p = res.project;
+      state.pid = p.pid;
+      state.changed = false;
+      $('ide-title').value = p.title || '';
+      window.location.hash = '#' + p.pid;
+      Ed.ensure(function () { Ed.set(p.code || ''); });
+    }).catch(function (e) { toast('打开失败：' + e.message); });
+  }
+
+  // ------------------------------------------------------------------
+  // 字号（A- / A+，跟随站点「代码字号」偏好）
+  // ------------------------------------------------------------------
+  var FontCtl = {
+    KEY: 'ide.fontSize',
+    MIN: 12,
+    MAX: 28,
+    size: 16,
+
+    clamp: function (n) { return Math.min(this.MAX, Math.max(this.MIN, Math.round(Number(n) || 16))); },
+
+    init: function () {
+      var pref = (window.__UIFONT__ && Number(window.__UIFONT__.code)) || 16;
+      var saved = 0;
+      try { saved = parseInt(localStorage.getItem(this.KEY), 10) || 0; } catch (e) { /* ignore */ }
+      this.size = this.clamp(saved || pref);
+      var self = this;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-fontctl]'), function (btn) {
+        btn.addEventListener('click', function () {
+          self.set(self.size + (Number(btn.getAttribute('data-fontctl')) || 0));
+        });
+      });
+      this.apply();
+    },
+
+    set: function (n) {
+      this.size = this.clamp(n);
+      try { localStorage.setItem(this.KEY, String(this.size)); } catch (e) { /* ignore */ }
+      this.apply();
+    },
+
+    apply: function () {
+      var size = this.size;
+      document.documentElement.style.setProperty('--ide-font-size', size + 'px');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-fontctl-val]'), function (el) {
+        el.textContent = String(size);
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-fontctl]'), function (btn) {
+        var d = Number(btn.getAttribute('data-fontctl')) || 0;
+        btn.disabled = (d < 0 && size <= FontCtl.MIN) || (d > 0 && size >= FontCtl.MAX);
+      });
+      if (Ed.cm) { try { Ed.cm.refresh(); } catch (e) { /* ignore */ } }
+    }
+  };
+
+  // ------------------------------------------------------------------
+  // 初始化
+  // ------------------------------------------------------------------
+  document.addEventListener('DOMContentLoaded', function () {
+    FontCtl.init();
+    bindGuiInput();
+
+    $('btn-run').addEventListener('click', runCode);
+    $('btn-save').addEventListener('click', saveProject);
+    $('btn-my').addEventListener('click', Works.open);
+    $('btn-new').addEventListener('click', function () {
+      if (state.changed && !window.confirm('当前作品尚未保存，确定新建？')) return;
+      state.pid = 0;
+      state.changed = false;
+      $('ide-title').value = '';
+      window.location.hash = '';
+      Ed.set(defaultCode);
+      toast('已新建');
+    });
+    $('ide-title').addEventListener('input', function () { state.changed = true; });
+
+    $('run-close').addEventListener('click', closeModal);
+    $('run-stop').addEventListener('click', stopRun);
+    $('run-again').addEventListener('click', runCode);
+    $('run-stdin-clear').addEventListener('click', function () {
+      $('run-stdin').value = '';
+      $('run-stdin').focus();
+    });
+    $('run-modal').addEventListener('mousedown', function (ev) {
+      if (ev.target === $('run-modal')) closeModal();
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && Run.open) { ev.preventDefault(); closeModal(); return; }
+      if (!(ev.ctrlKey || ev.metaKey) || ev.key !== 'Enter') return;
+      if (Run.open) return;
+      ev.preventDefault();
+      runCode();
+    });
+
+    // 示例下拉
+    var exSel = $('py-example');
+    if (exSel) {
+      exSel.addEventListener('change', function () {
+        if (!exSel.value) return;
+        var idx = Number(exSel.value);
+        exSel.value = '';
+        var item = Base.examples && Base.examples[idx];
+        if (!item) return;
+        if (state.changed && !window.confirm('当前作品尚未保存，确定载入示例？')) return;
+        Ed.set(item.code || '');
+        $('ide-title').value = item.title || '';
+        state.changed = true;
+        toast('已载入示例：' + (item.title || ''));
+      });
+    }
+
+    // 侧栏
+    $('pg-tab-files').addEventListener('click', function () { showSideTab('files'); });
+    $('pg-tab-assets').addEventListener('click', function () { showSideTab('assets'); });
+    $('pg-tab-library').addEventListener('click', function () { showSideTab('library'); });
+    $('pg-side-close').addEventListener('click', function () { $('pg-side').classList.add('is-collapsed'); });
+    $('pg-side-open').addEventListener('click', function () { $('pg-side').classList.remove('is-collapsed'); });
+    if (window.matchMedia && window.matchMedia('(max-width: 1100px)').matches) {
+      $('pg-side').classList.add('is-collapsed');
+    }
+    $('pg-mkdir').addEventListener('click', function () { Asset.mkdir(); });
+    $('pg-upload').addEventListener('change', function () { Asset.upload(this.files); this.value = ''; });
+
+    // 关闭页面时顺手停掉服务器上的图形会话
+    window.addEventListener('pagehide', function () {
+      if (!Run.sid) return;
+      try {
+        navigator.sendBeacon(Base.url.guiStop, new Blob([JSON.stringify({ sid: Run.sid })], { type: 'application/json' }));
+      } catch (e) { /* ignore */ }
+    });
+
+    Ed.ensure(function () { });
+    Asset.loadDir('');
+
+    // 打开已保存的作品：/ide/python#<pid>
+    var hash = (window.location.hash || '').match(/#(\d+)/);
+    if (hash) { loadProject(Number(hash[1])); return; }
+
+    // 从「示例作品」页带过来的代码
+    var pending = null;
+    try {
+      var raw = localStorage.getItem('ide.pendingWork');
+      if (raw) { pending = JSON.parse(raw); localStorage.removeItem('ide.pendingWork'); }
+    } catch (e) { /* ignore */ }
+    if (pending && pending.language && pending.language !== 'python' && pending.language !== 'pygui') {
+      window.location.href = Base.url.langBase.replace(/python$/, pending.language);
+      return;
+    }
+    if (pending && pending.code) {
+      Ed.set(pending.code);
+      $('ide-title').value = pending.title || '';
+      state.changed = true;
+    }
+  });
+
+  window.IdeWorks = Works;
+})();
+</script>
+</body>
+</html>

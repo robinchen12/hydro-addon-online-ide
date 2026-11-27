@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="cache-control" content="no-cache">
+<meta charset="utf-8">
+
+<head>
+<title>ScratchJr 编辑器</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #fff; }
+
+  /* ScratchJr 自带两个全屏浮层：加载遮罩 #backdrop（z-index:10000）与提示层 .infobox（z-index:11000）。
+     它们被收起时只是把 class 去掉（opacity:0），元素本身仍是 display:block 且 pointer-events:auto，
+     于是「看不见但盖在最上面」，会静默吞掉所有鼠标与触摸事件 —— 表现为积木点不中、拖不动。
+     这里让遮罩本身不参与命中测试（相机模式放在遮罩内的控件单独放行）。 */
+  #backdrop.modal-backdrop { pointer-events: none !important; }
+  #backdrop.modal-backdrop > #photocontrols { pointer-events: auto !important; }
+</style>
+<script src="./js/jquery.min.js"></script>
+<script src="./js/jquery.cokie.min.js"></script>
+<script src="./js/qiniu.min.js"></script>
+<script src="./js/common.js"></script>
+<script>
+  window.scratchJrPage = 'editor';
+  // app.bundle.js 的 Database.init() 会执行 `fcn && fcn()`，
+  // 该全局回调原本由 ScratchJr 原生宿主注入，Web 端需自行兜底，否则抛 ReferenceError。
+  window.fcn = window.fcn || function () {};
+
+  // 把 zipProject 的产物统一转成 Blob
+  function toBlob(contents) {
+    try {
+      if (typeof Blob !== 'undefined' && contents instanceof Blob) return contents;
+      if (typeof ArrayBuffer !== 'undefined' && contents instanceof ArrayBuffer) return new Blob([contents]);
+      if (contents && contents.buffer) return new Blob([contents.buffer]);
+      return new Blob([contents]);
+    } catch (e) {
+      return new Blob([contents || '']);
+    }
+  }
+
+  function blobToBase64(blob, cb) {
+    var reader = new FileReader();
+    reader.onloadend = function () {
+      var s = String(reader.result || '');
+      cb(s.indexOf(',') >= 0 ? s.split(',').pop() : s);
+    };
+    reader.onerror = function () { cb(''); };
+    reader.readAsDataURL(blob);
+  }
+
+  function notify(payload) {
+    try {
+      parent.postMessage(payload, window.location.origin);
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  window.JrConfig = {
+    onInit: function () {
+      notify({ source: 'scratchjr', event: 'init' });
+    },
+    onLoaded: function () {
+      notify({ source: 'scratchjr', event: 'loaded' });
+    },
+    onSaveCloud: function (contents, name) {
+      blobToBase64(toBlob(contents), function (base64) {
+        var done = false;
+        function finish(thumb) {
+          if (done) return;
+          done = true;
+          notify({
+            source: 'scratchjr',
+            event: 'save',
+            title: name || '',
+            data: base64,
+            thumb: thumb || ''
+          });
+        }
+        try {
+          window.ScratchJr.getProjectCover(function (r) {
+            finish(r);
+          });
+          // 封面获取失败时的兜底
+          setTimeout(function () { finish(''); }, 3000);
+        } catch (e) {
+          finish('');
+        }
+      });
+    }
+  };
+</script>
+<script type="text/javascript" src="app.bundle.js?v=online-ide-2.4.10"></script>
+<script>
+  // 【关键修复】阻止编辑器被初始化两份。
+  //
+  // bundle 的启动链是：window.onload → waitForInterface(editorMain) → editorMain → appinit()。
+  // 其中 waitForInterface 的写法是：
+  //     null == g ? (…, g = Database, g.init(), t && t()) : t()
+  // 也就是说，只要它被进入第二次，就会走 else 分支把 editorMain 再执行一遍。
+  // 而 appinit() 会往 #frame 里重新构建整套 UI（leftpanel / blockspalette / scripts /
+  // projectinfo / textbox …），且从不清理上一套 —— 于是同一个 document 里出现两份编辑器。
+  //
+  // 为什么这是「保存失败」的真正根因：
+  //   Page.encodePage() 的 layers 是 `for (s = 1; s < div.childElementCount; s++)` 实时扫 DOM，
+  //   Sprite.getData() 的 scripts 是 getEncodableBlocks() 实时扫 #<id>_scripts 的子节点。
+  //   两者都不读内存模型，只读 DOM。DOM 有两份 → 存出来的作品角色与脚本成倍重复，
+  //   重开时按重复数据重建，舞台自然就不对了。
+  //   （实测：#frame 下有 2 份 topsection/blockspalette/scripts，page 1 里挂着 2 个「星星 1」。）
+  //
+  // 这里把 appinit 包成幂等：第二次调用直接丢弃，从根上避免第二套 UI。
+  (function () {
+    var SJ = window.ScratchJr;
+    if (!SJ || typeof SJ.appinit !== 'function') return;
+    var orig = SJ.appinit;
+    var started = false;
+    SJ.appinit = function () {
+      if (started) {
+        console.log('[online-ide] ScratchJr appinit 已执行过，忽略重复初始化');
+        return;
+      }
+      started = true;
+      return orig.apply(this, arguments);
+    };
+  })();
+</script>
+<script>
+  // 兜底自愈：ScratchJr 的加载遮罩 #backdrop / #modaldialog 正常由 liftCurtain() 收起，
+  // 但加载中断或「双份初始化」时会留下第二份浮层无人收起，它以 display:block + opacity:0
+  // 的形态永久盖在编辑器上方吞掉所有指针事件。这里移除重复 id 的浮层，并收起透明残留遮罩。
+  (function () {
+    function opacityOf(el) {
+      var n = parseFloat(window.getComputedStyle(el).opacity);
+      return isNaN(n) ? 0 : n;
+    }
+    function tidy() {
+      ['backdrop', 'modaldialog', 'infobox'].forEach(function (id) {
+        var list = document.querySelectorAll('#' + id);
+        for (var i = 1; i < list.length; i++) {
+          if (list[i].parentNode) list[i].parentNode.removeChild(list[i]);
+        }
+      });
+      var b = document.getElementById('backdrop');
+      if (b && !document.getElementById('photocontrols')) {
+        var cs = window.getComputedStyle(b);
+        if (cs.display !== 'none' && opacityOf(b) === 0) {
+          b.style.display = 'none';
+          var m = document.getElementById('modaldialog');
+          if (m && !/\bin\b/.test(m.className)) m.style.display = 'none';
+        }
+      }
+    }
+    if (window.addEventListener) window.addEventListener('load', function () { setTimeout(tidy, 300); });
+    setTimeout(tidy, 800);
+    setTimeout(tidy, 2000);
+    setInterval(tidy, 1500);
+  })();
+</script>
+</head>
+<body style="background: white;">
+<div class="frame" id="frame"></div>
+<div class="libframe" id="libframe"></div>
+<div class="paintframe" id="paintframe"></div>
+</body>
+</html>
